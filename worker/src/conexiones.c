@@ -1,0 +1,54 @@
+#include "../include/conexiones.h"
+
+uint32_t realizar_handshake(int socket) {
+    uint32_t handshake_respuesta = 0;
+    
+    if(send(socket,HANDSHAKE_WORKER,sizeof(uint32_t),0) == 1) {
+        log_error(logger_worker,"Error al intentar handshake. Cerrando conexión...");
+        close(socket);
+    }
+    
+    if(recv(socket,&handshake_respuesta,sizeof(uint32_t),MSG_WAITALL) <= 0) {
+        log_error(logger_worker,"Respuesta de handshake errónea. Cerrando conexión...");
+        close(socket);
+    }
+    
+    return handshake_respuesta;
+}
+
+void iniciar_conexiones() {
+    log_info(logger_worker,"Conectando con Storage...");
+    int socket_storage = crear_conexion(logger_worker,"server_storage",config_get_string_value(config_worker,"IP_STORAGE"),config_get_string_value(config_worker,"PUERTO_STORAGE"));
+
+    if(!socket_storage)
+        return;
+
+    if(!realizar_handshake(socket_storage))
+        return;
+
+    log_info(logger_worker,"Handshake realizado correctamente con Storage.");
+
+    pthread_t thread_storage;
+    pthread_create(&thread_storage, NULL, atender_storage, &socket_storage);
+
+    log_info(logger_worker,"Conectando con Master...");
+    int socket_master = crear_conexion(logger_worker,"server_master",config_get_string_value(config_worker,"IP_MASTER"),config_get_string_value(config_worker,"PUERTO_MASTER"));
+    
+    if(!socket_master)
+        return;
+
+    if(!realizar_handshake(socket_master))
+        return;
+
+    log_info(logger_worker,"Handshake realizado correctamente con Master.");
+
+    pthread_t thread_master;
+    pthread_create(&thread_master, NULL, atender_master, &socket_master);
+
+    pthread_join(thread_storage,NULL);
+    pthread_join(thread_master,NULL);
+}
+
+void finalizar_conexiones() {
+
+}

@@ -15,3 +15,16 @@ t_config* iniciar_config(char* path_config, t_log* logger) {
 void saludar(char* quien) {
     printf("Hola desde %s!!\n", quien);
 }
+
+int recibir_datos(int socket_fd,void* dest, uint32_t size) {
+    return recv(socket_fd,dest,size,MSG_WAITALL);
+}
+
+int recibir_operacion(int socket_cliente) {
+    int codigo_operacion;
+
+    if(recibir_datos(socket_cliente,&codigo_operacion,sizeof(int)) <= 0)
+        return -1;
+    
+    return codigo_operacion;
+}

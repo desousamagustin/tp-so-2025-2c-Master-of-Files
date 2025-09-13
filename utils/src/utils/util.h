@@ -3,6 +3,8 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdint.h>
+#include <sys/socket.h>
 #include<commons/log.h>
 #include<commons/collections/list.h>
 #include<commons/config.h>
@@ -11,7 +13,10 @@ typedef  enum
 {
 //----------------BASICOS--------------------------------
     HANDSHAKE = 1,
-    HANDSHAKE_OK
+    HANDSHAKE_OK,
+    HANDSHAKE_STORAGE,
+    HANDSHAKE_MASTER,
+    HANDSHAKE_WORKER
 } op_code; 
 
 /**
