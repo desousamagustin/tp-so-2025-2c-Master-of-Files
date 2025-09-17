@@ -52,7 +52,6 @@ int iniciar_servidor(t_log* logger, const char* name, char* ip, char* puerto) {
 }
 
 int crear_conexion(t_log* logger, const char* server_name, char* ip, char* puerto) {
- 	//printf("Entro crear_conexion\n");
     struct addrinfo hints, *servinfo;
 
     // Init de hints
