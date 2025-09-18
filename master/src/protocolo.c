@@ -3,19 +3,20 @@
 void master_atender_query_control(void *socket)
 {
 	int fd_query_control = *((int *)socket);
-
 	free(socket);
-	op_code response;
+	
 	log_info(logger_master, "Handshake realizado con cliente QUERY CONTROL: %d", fd_query_control);
-	//response = HANDSHAKE_OK;
 
-	/*
-	if (send(fd_query_control, &response, sizeof(uint32_t), 0) != sizeof(uint32_t))
-	{
-		log_error(logger_master, "Error al enviar respuesta de handshake a cliente");
-		return;
-	}
-	*/
+	uint32_t response = HANDSHAKE_OK;
+	int bytes_enviados = send(fd_query_control, &response, sizeof(response), 0);
+
+	if (bytes_enviados == -1) {
+        log_error(logger_master, "Fallo al enviar handshake a Query Control");
+        close(fd_query_control);
+        return;
+    }
+
+    log_info(logger_master, "Handshake de respuesta enviado correctamente a QUERY CONTROL");
 
 	while (1)
 	{

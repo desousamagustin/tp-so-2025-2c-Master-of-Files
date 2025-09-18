@@ -9,20 +9,37 @@ int conectar_con_master()
 
 void handshake_con_master(int socket_master, const char* path_query,int prioridad)
 {
-    t_paquete *paquete = crear_paquete(HANDSHAKE_QUERY_CONTROL);
-    agregar_a_paquete(paquete, path_query, strlen(path_query) + 1);
-    //agregar_a_paquete(paquete, prioridad, sizeof(int));
-    enviar_paquete(paquete, socket_master);
-    eliminar_paquete(paquete);
+    // t_paquete *paquete = crear_paquete(HANDSHAKE_QUERY_CONTROL);
+    // agregar_a_paquete(paquete, path_query, strlen(path_query) + 1);
+    // //agregar_a_paquete(paquete, prioridad, sizeof(int));
+    // enviar_paquete(paquete, socket_master);
+    // eliminar_paquete(paquete);
 
-    if (recibir_operacion(socket_master) == HANDSHAKE_OK)
+    uint32_t handshake_queryControl  = HANDSHAKE_QUERY_CONTROL;
+
+    if (send(socket_master, &handshake_queryControl, sizeof(uint32_t), 0) == -1) {
+        log_error(logger_queryControl, "Fallo al enviar handshake a Master");
+        close(socket_master);
+        return false;
+    }
+    
+    uint32_t handshake_response;
+    int bytes_recibidos = recv(socket_master, &handshake_response, sizeof(handshake_response), MSG_WAITALL);
+
+    if (bytes_recibidos <= 0) {
+        log_error(logger_queryControl, "Error al recibir respuesta de handshake con MASTER");
+        close(socket_master);
+        return false;
+    }
+    
+    if (handshake_response == HANDSHAKE_OK)
     {
-        log_trace(logger_queryControl,"Handshake correcto con MASTER");
+        log_info(logger_queryControl,"Handshake correcto con MASTER");
     }
     else
     {
-        log_trace(logger_queryControl, "Error en handshake con MASTER");
-        log_trace(logger_queryControl, "Cerrando conexión con MASTER");
+        log_info(logger_queryControl, "Error en handshake con MASTER");
+        log_info(logger_queryControl, "Cerrando conexión con MASTER");
         close(socket_master);
     }
 }
