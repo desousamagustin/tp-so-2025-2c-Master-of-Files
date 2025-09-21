@@ -1,7 +1,6 @@
 #include "../include/init_storage.h"
 
-bool config_has_all_properties(t_config *cfg, char **properties)
-{
+bool config_has_all_properties(t_config *cfg, char **properties){
     for (uint8_t i = 0; properties[i] != NULL; i++)
     {
         if (!config_has_property(cfg, properties[i]))
@@ -25,7 +24,6 @@ int checkProperties(char *path_config) {
             "RETARDO_OPERACION",
             "RETARDO_ACCESO_BLOQUE",
             "LOG_LEVEL",
-            NULL // ?
             };
 
     // Falta alguna propiedad
@@ -41,7 +39,7 @@ int checkProperties(char *path_config) {
 }
 
 int init_storage(char* path_config){
-    config_storage = malloc(sizeof(t_config_storage));
+    storage_config = malloc(sizeof(t_storage_config));
     t_config *config_previo = config_create(path_config);
 
 
@@ -49,10 +47,10 @@ int init_storage(char* path_config){
         fprintf(stderr, "No se encontró LOG_LEVEL en el archivo de configuración/n");
         return false;
     }
-
-    logger_storage = log_create("STORAGE.log", "STORAGE", true, log_level_from_string(config_get_string_value(config_previo, "LOG_LEVEL")));
+    
+    logger_storage = log_create("storage.log", "Logger", true, log_level_from_string(config_get_string_value(config_previo, "LOG_LEVEL")));
     if (logger_storage == NULL) {
-        log_error(logger_storage, "No se pudo crear el logger");
+        fprintf(stderr, "No se pudo crear el logger");
         return false;
     }
 
@@ -60,35 +58,35 @@ int init_storage(char* path_config){
     return checkProperties(path_config);
 }
 
-int cargar_configuracion(char *path) {
+int cargar_configuracion(char *path){
 
-    t_config *file_config_storage = config_create(path);
+    t_config *file_storage_config = config_create(path);
 
-    if (file_config_storage == NULL){
+    if (file_storage_config == NULL){
 		log_error(logger_storage, "No se puedo abrir el archivo de configuración.");
-		config_destroy(file_config_storage);
+		config_destroy(file_storage_config);
 		return false;
 	};
 
-    config_storage->PUERTO_ESCUCHA = strdup(config_get_string_value(file_config_storage, "PUERTO_ESCUCHA"));
-    log_trace(logger_storage, "PUERTO_ESCUCHA cargado correctamente: %s", config_storage->PUERTO_ESCUCHA);
+    storage_config->PUERTO_ESCUCHA = strdup(config_get_string_value(file_storage_config, "PUERTO_ESCUCHA"));
+    log_trace(logger_storage, "PUERTO_ESCUCHA cargado correctamente: %s", storage_config->PUERTO_ESCUCHA);
 
-    config_storage->FRESH_START = strdup(config_get_string_value(file_config_storage, "FRESH_START"));
-    log_trace(logger_storage, "FRESH_START cargado correctamente: %s", config_storage->FRESH_START);
+    storage_config->FRESH_START = strdup(config_get_string_value(file_storage_config, "FRESH_START"));
+    log_trace(logger_storage, "FRESH_START cargado correctamente: %s", storage_config->FRESH_START);
 
-    config_storage->PUNTO_MONTAJE = strdup(config_get_string_value(file_config_storage, "PUNTO_MONTAJE"));
-    log_trace(logger_storage, "PUNTO_MONTAJE cargado correctamente: %s", config_storage->PUNTO_MONTAJE);
+    storage_config->PUNTO_MONTAJE = strdup(config_get_string_value(file_storage_config, "PUNTO_MONTAJE"));
+    log_trace(logger_storage, "PUNTO_MONTAJE cargado correctamente: %s", storage_config->PUNTO_MONTAJE);
 
-    config_storage->RETARDO_OPERACION= config_get_int_value(file_config_storage, "RETARDO_OPERACION");
-    log_trace(logger_storage, "RETARDO_OPERACION cargado correctamente: %d", config_storage->RETARDO_OPERACION);
+    storage_config->RETARDO_OPERACION= config_get_int_value(file_storage_config, "RETARDO_OPERACION");
+    log_trace(logger_storage, "RETARDO_OPERACION cargado correctamente: %d", storage_config->RETARDO_OPERACION);
 
-    config_storage->RETARDO_ACCESO_BLOQUE= config_get_int_value(file_config_storage, "RETARDO_ACCESO_BLOQUE");
-    log_trace(logger_storage, "RETARDO_ACCESO_BLOQUE cargado correctamente: %d", config_storage->RETARDO_ACCESO_BLOQUE);
+    storage_config->RETARDO_ACCESO_BLOQUE= config_get_int_value(file_storage_config, "RETARDO_ACCESO_BLOQUE");
+    log_trace(logger_storage, "RETARDO_ACCESO_BLOQUE cargado correctamente: %d", storage_config->RETARDO_ACCESO_BLOQUE);
 
-    config_storage-> LOG_LEVEL = strdup(config_get_string_value(file_config_storage, "LOG_LEVEL"));
-    log_trace(logger_storage, "LOG LEVEL cargado correctamente: %s", config_storage->LOG_LEVEL);
+    storage_config-> LOG_LEVEL = strdup(config_get_string_value(file_storage_config, "LOG_LEVEL"));
+    log_trace(logger_storage, "LOG LEVEL cargado correctamente: %s", storage_config->LOG_LEVEL);
 
     log_trace(logger_storage, "Archivo de configuracion cargado correctamente");
-    config_destroy(file_config_storage);
+    config_destroy(file_storage_config);
     return true;
 }
