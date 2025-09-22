@@ -24,6 +24,7 @@ int checkProperties(char *path_config) {
             "RETARDO_OPERACION",
             "RETARDO_ACCESO_BLOQUE",
             "LOG_LEVEL",
+            NULL
             };
 
     // Falta alguna propiedad
