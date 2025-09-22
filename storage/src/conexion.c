@@ -46,7 +46,7 @@ void* conexion_con_worker(){
 int handshake_con_worker(int socket_cliente_worker){
 
     // Recibo el código de handshake
-    if (recibir_operacion(socket_cliente_worker) != HANDSHAKE_WORKER) return 0;
+    if (recibir_operacion_code(socket_cliente_worker) != HANDSHAKE_WORKER) return 0;
 
     // Envio valor de tamaño de bloque como respuesta
     uint32_t tamanio_bloque = 64;
