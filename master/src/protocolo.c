@@ -1,5 +1,6 @@
 #include "../include/protocolo.h"
 
+
 void master_atender_query_control(void *socket)
 {
 	int fd_query_control = *((int *)socket);
@@ -34,6 +35,13 @@ void master_atender_query_control(void *socket)
 		switch (cod_op)
 		{
 
+		case HANDSHAKE_QUERY_CONTROL:
+			char *path_query = ((char*)list_get(paquete, 0));
+    		uint32_t prioridad = ((uint32_t)list_get(paquete, 1));
+			log_info(logger_master, "Se recibió path_query: %s con prioridad: %d", path_query, prioridad);
+			crear_pcb(path_query,fd_query_control,prioridad);
+
+			break;
 		case -1:
 			log_error(logger_master, "QUERY CONTROL se desconecto. Terminando servidor.\n");
 			list_destroy_and_destroy_elements(paquete, free);

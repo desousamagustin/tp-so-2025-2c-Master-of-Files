@@ -1,6 +1,5 @@
 #include "../include/init_master.h"
-
-int servidor_kernel;
+uint32_t contador_pid = 0;
 
 void iniciar_modulo(char *ruta_config)
 {   
@@ -20,4 +19,18 @@ void cargar_config_master(char *ruta_config)
     config_master->tiempo_aging = config_get_int_value(config, "TIEMPO_AGING");
     // free(ruta_config);
     config_destroy(config);
+}
+
+t_pcb* crear_pcb(char* path_query,int socket, uint32_t prioridad) {
+    t_pcb* pcb = malloc(sizeof(t_pcb));
+
+    pcb->pid = contador_pid++;
+    pcb->pc = 0;
+    pcb->path_query = strdup(path_query);
+    pcb->estado = READY;
+    pcb->prioridad = prioridad;
+    pcb->query_control = socket;
+    // pthread_mutex_init(&pcb->mutex_pcb, NULL);
+
+    return pcb;
 }

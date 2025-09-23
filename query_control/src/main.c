@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
 
     char *path_config = "config/query_control.config"; //argv[0];
     char *path_query = "aa";//argv[1];
-    int prioridad = 1; //argv[2];
+    uint32_t prioridad = 1; //argv[2];
     
     if (!inicializar_queryControl(path_config))
     {

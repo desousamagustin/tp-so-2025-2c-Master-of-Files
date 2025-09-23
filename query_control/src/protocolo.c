@@ -7,14 +7,9 @@ int conectar_con_master()
     return crear_conexion(logger_queryControl, "MASTER", ip, puerto);
 }
 
-void handshake_con_master(int socket_master, const char* path_query,int prioridad)
+void handshake_con_master(int socket_master, const char* path_query,uint32_t prioridad)
 {
-    // t_paquete *paquete = crear_paquete(HANDSHAKE_QUERY_CONTROL);
-    // agregar_a_paquete(paquete, path_query, strlen(path_query) + 1);
-    // //agregar_a_paquete(paquete, prioridad, sizeof(int));
-    // enviar_paquete(paquete, socket_master);
-    // eliminar_paquete(paquete);
-
+    
     uint32_t handshake_queryControl  = HANDSHAKE_QUERY_CONTROL;
 
     if (send(socket_master, &handshake_queryControl, sizeof(uint32_t), 0) == -1) {
@@ -42,6 +37,13 @@ void handshake_con_master(int socket_master, const char* path_query,int priorida
         log_info(logger_queryControl, "Cerrando conexión con MASTER");
         close(socket_master);
     }
+
+    t_paquete *paquete = crear_paquete(HANDSHAKE_QUERY_CONTROL);
+    agregar_a_paquete(paquete, path_query, strlen(path_query) + 1);
+    agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_master);
+    eliminar_paquete(paquete);
+
 }
 
 
