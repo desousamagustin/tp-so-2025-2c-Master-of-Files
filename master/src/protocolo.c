@@ -37,7 +37,7 @@ void master_atender_query_control(void *socket)
 
 		case HANDSHAKE_QUERY_CONTROL:
 			char *path_query = ((char*)list_get(paquete, 0));
-    		uint32_t prioridad = ((uint32_t)list_get(paquete, 1));
+			uint32_t prioridad = *((uint32_t*)list_get(paquete, 1));
 			log_info(logger_master, "Se recibió path_query: %s con prioridad: %d", path_query, prioridad);
 			crear_pcb(path_query,fd_query_control,prioridad);
 

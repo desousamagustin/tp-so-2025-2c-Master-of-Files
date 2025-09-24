@@ -43,7 +43,7 @@ void handshake_con_master(int socket_master, const char* path_query,uint32_t pri
     agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
     enviar_paquete(paquete, socket_master);
     eliminar_paquete(paquete);
-
+    log_info(logger_queryControl, "## Solicitud de ejecución de Query: <%s>, prioridad: <%d>", path_query, prioridad);
 }
 
 
@@ -59,9 +59,15 @@ void *atender_master(void *arg)
             log_error(logger_queryControl, "Error al recibir operación de MASTER o desconexión.");
             break;
         }
-
+    
         switch (cod_op)
         {
+        case LECTURA_ARCHIVO:
+            log_info(logger_queryControl, "## Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>");
+            break;
+        case QUERY_FINALIZADA:
+             log_info(logger_queryControl, "## Query Finalizada - <MOTIVO>");
+             break;
         default:
             log_info(logger_queryControl, "Código de operación desconocido: %d", cod_op);
             break;

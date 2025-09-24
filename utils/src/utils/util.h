@@ -27,7 +27,12 @@ typedef  enum
     HANDSHAKE_STORAGE,
     HANDSHAKE_MASTER,
     HANDSHAKE_WORKER,
-    HANDSHAKE_QUERY_CONTROL
+    HANDSHAKE_QUERY_CONTROL,
+
+//--------------QUERY CONTROL - MASTER ----------------
+    LECTURA_ARCHIVO,
+    QUERY_FINALIZADA
+
 } op_code; 
 
 typedef struct {
