@@ -1,4 +1,12 @@
 #include "../include/init_master.h"
+
+pthread_mutex_t mutex_lista_workers = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_pcb     = PTHREAD_MUTEX_INITIALIZER;
+
+t_list* lista_worker = NULL;
+t_list* lista_pcb    = NULL;
+t_list* lista_query_control = NULL;
+
 uint32_t contador_pid = 0;
 
 void iniciar_modulo(char *ruta_config)

@@ -44,6 +44,10 @@ typedef struct
     t_estado estado;
 } t_pcb;
 
+
+extern pthread_mutex_t mutex_lista_workers;
+extern pthread_mutex_t mutex_lista_pcb;
+
 extern uint32_t contador_pid;
 extern t_list* lista_worker;
 extern t_list* lista_pcb;
