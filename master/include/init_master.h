@@ -42,15 +42,15 @@ typedef struct
     int worker;
     char* path_query;
     t_estado estado;
-} t_pcb;
+} t_query;
 
 
 extern pthread_mutex_t mutex_lista_workers;
-extern pthread_mutex_t mutex_lista_pcb;
+extern pthread_mutex_t mutex_lista_query;
 
 extern uint32_t contador_pid;
 extern t_list* lista_worker;
-extern t_list* lista_pcb;
+extern t_list* lista_query;
 extern t_list* lista_query_control;
 extern t_config_master *config_master;
 extern t_log *logger_master;
@@ -58,6 +58,6 @@ extern t_log *logger_master;
 void iniciar_modulo(char *ruta_config);
 void cargar_config_master(char *ruta_config);
 
-t_pcb* crear_pcb(char* path_query,int socket,uint32_t prioridad);
+t_query* crear_query(char* path_query,int socket,uint32_t prioridad);
 
 #endif /* MASTER_H_ */

@@ -40,11 +40,11 @@ void master_atender_query_control(void *socket)
 			uint32_t prioridad = *((uint32_t*)list_get(paquete, 1));
 			log_info(logger_master, "Se recibió path_query: %s con prioridad: %d", path_query, prioridad);
 
-			t_pcb * pcb = crear_pcb(path_query,fd_query_control,prioridad);
+			t_query * query = crear_query(path_query,fd_query_control,prioridad);
 
-			pthread_mutex_lock(&mutex_lista_pcb);
-			list_add(lista_pcb, pcb);
-			pthread_mutex_unlock(&mutex_lista_pcb);
+			pthread_mutex_lock(&mutex_lista_query);
+			list_add(lista_query, query);
+			pthread_mutex_unlock(&mutex_lista_query);
 
 			break;
 		case -1:

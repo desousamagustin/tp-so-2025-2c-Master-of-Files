@@ -1,16 +1,17 @@
 #include "../include/init_master.h"
 
 pthread_mutex_t mutex_lista_workers = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_lista_pcb     = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_query     = PTHREAD_MUTEX_INITIALIZER;
 
 t_list* lista_worker = NULL;
-t_list* lista_pcb    = NULL;
-t_list* lista_query_control = NULL;
+t_list* lista_query    = NULL;
 
 uint32_t contador_pid = 0;
 
 void iniciar_modulo(char *ruta_config)
 {   
+    lista_worker = list_create();
+    lista_query   = list_create();
     cargar_config_master(ruta_config);
 }
 
@@ -29,16 +30,16 @@ void cargar_config_master(char *ruta_config)
     config_destroy(config);
 }
 
-t_pcb* crear_pcb(char* path_query,int socket, uint32_t prioridad) {
-    t_pcb* pcb = malloc(sizeof(t_pcb));
+t_query* crear_query(char* path_query,int socket, uint32_t prioridad) {
+    t_query* query = malloc(sizeof(t_query));
 
-    pcb->pid = contador_pid++;
-    pcb->pc = 0;
-    pcb->path_query = strdup(path_query);
-    pcb->estado = READY;
-    pcb->prioridad = prioridad;
-    pcb->query_control = socket;
+    query->pid = contador_pid++;
+    query->pc = 0;
+    query->path_query = strdup(path_query);
+    query->estado = READY;
+    query->prioridad = prioridad;
+    query->query_control = socket;
     // pthread_mutex_init(&pcb->mutex_pcb, NULL);
 
-    return pcb;
+    return query;
 }

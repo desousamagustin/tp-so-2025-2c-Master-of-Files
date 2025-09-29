@@ -66,8 +66,11 @@ void *atender_master(void *arg)
             log_info(logger_queryControl, "## Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>");
             break;
         case QUERY_FINALIZADA:
-             log_info(logger_queryControl, "## Query Finalizada - <MOTIVO>");
-             break;
+            log_info(logger_queryControl, "## Query Finalizada - <FINALIZACIÓN>");
+            return;
+        case -1:
+            log_info(logger_queryControl, "## Query Finalizada - <DESCONEXIÓN>");
+            return;
         default:
             log_info(logger_queryControl, "Código de operación desconocido: %d", cod_op);
             break;
