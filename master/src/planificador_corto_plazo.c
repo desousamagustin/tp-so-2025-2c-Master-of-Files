@@ -1,7 +1,10 @@
 #include "../include/planificador_corto_plazo.h"
-#include "../include/init_master.h"
 
+
+pthread_mutex_t mutex_lista_ready  = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_corto_plazo;
+
+t_list* lista_ready = NULL;
 
 void iniciar_planificador(){
 
@@ -40,6 +43,10 @@ void* planificar_fifo()
     while (1)
     {
         sem_wait(&sem_corto_plazo);
+
+        pthread_mutex_lock(&mutex_lista_ready);
+		int cant_procesos_ready = list_size(lista_ready);
+		pthread_mutex_unlock(&mutex_lista_ready);
         return NULL;
     }
 }

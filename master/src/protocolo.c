@@ -1,5 +1,5 @@
 #include "../include/protocolo.h"
-
+#include "../include/planificador_corto_plazo.h"
 
 void master_atender_query_control(void *socket)
 {
@@ -45,6 +45,12 @@ void master_atender_query_control(void *socket)
 			pthread_mutex_lock(&mutex_lista_query);
 			list_add(lista_query, query);
 			pthread_mutex_unlock(&mutex_lista_query);
+
+			pthread_mutex_lock(&mutex_lista_ready);
+			list_add(lista_ready, query);
+			pthread_mutex_unlock(&mutex_lista_ready);
+
+			sem_post(&sem_corto_plazo);
 
 			break;
 		case -1:
