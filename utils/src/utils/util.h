@@ -16,7 +16,7 @@ typedef  enum
     HANDSHAKE_OK,
     HANDSHAKE_STORAGE,
     HANDSHAKE_MASTER,
-    HANDSHAKE_WORKER
+    HANDSHAKE_WORKER,
 } op_code; 
 
 /**

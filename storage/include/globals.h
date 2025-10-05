@@ -4,24 +4,27 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <pthread.h>
+#include "../../utils/src/utils/util.h"
 
-///////////////////////// STRUCS /////////////////////////
-typedef struct t_storage_config {
+
+typedef struct {
     char* PUERTO_ESCUCHA;
-    char* FRESH_START;
-    char* PUNTO_MONTAJE;
-    int RETARDO_OPERACION;
-    int RETARDO_ACCESO_BLOQUE;
+    char* FRESH_START;              // "TRUE"/"FALSE"
+    char* PUNTO_MONTAJE;           
+    int   RETARDO_OPERACION;
+    int   RETARDO_ACCESO_BLOQUE;
     char* LOG_LEVEL;
 } t_storage_config;
 
-typedef struct t_storage_config t_storage_config;
-
-///////////////////////// VARIABLES /////////////////////////
+typedef struct {
+    int block_size;                 // leído de superblock.config
+    int fs_size;                    // leído de superblock.config
+} t_storage_runtime;
 
 extern t_log* logger_storage;
-extern int fd_server;
-extern t_storage_config *storage_config;
+extern t_storage_config* storage_config;
+extern t_storage_runtime storage_runtime;
 
+extern int fd_server;
 
 #endif
