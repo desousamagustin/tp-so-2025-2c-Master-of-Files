@@ -1,19 +1,19 @@
 #include "../include/conexiones.h"
 
 uint32_t realizar_handshake(int socket) {
-    uint32_t handshake_respuesta = 0;
+    uint32_t valor_handshake = HANDSHAKE_WORKER;
     
-    if(send(socket,HANDSHAKE_WORKER,sizeof(uint32_t),0) == 1) {
+    if(send(socket,&valor_handshake,sizeof(uint32_t),0) == 1) {
         log_error(logger_worker,"Error al intentar handshake. Cerrando conexión...");
         close(socket);
     }
     
-    if(recv(socket,&handshake_respuesta,sizeof(uint32_t),MSG_WAITALL) <= 0) {
+    if(recv(socket,&valor_handshake,sizeof(uint32_t),MSG_WAITALL) <= 0) {
         log_error(logger_worker,"Respuesta de handshake errónea. Cerrando conexión...");
         close(socket);
     }
-
-    return handshake_respuesta;
+    
+    return valor_handshake;
 }
 
 int conectar_con_storage(uint32_t* tam_pag) {

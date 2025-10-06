@@ -6,6 +6,7 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <string.h>
+#include "../include/protocolo.h"
 
 extern t_log * logger_queryControl;
 extern t_config * config_queryControl;

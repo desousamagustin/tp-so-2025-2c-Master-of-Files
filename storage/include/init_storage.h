@@ -6,15 +6,9 @@
 #include <string.h>
 #include <stdint.h>
 
-typedef struct t_config_storage {
-    char* PUERTO_ESCUCHA;
-    char* FRESH_START;
-    char* PUNTO_MONTAJE;
-    int RETARDO_OPERACION;
-    int RETARDO_ACCESO_BLOQUE;
-    char* LOG_LEVEL;
-} t_config_storage;
-
-
+int init_storage(char* path_config);
+int cargar_configuracion(char *path);
+int checkProperties(char *path_config);
+bool config_has_all_properties(t_config *cfg, char **properties);
 
 #endif
