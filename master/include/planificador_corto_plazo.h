@@ -2,7 +2,6 @@
 #define PLANIFICADOR_CORTO_PLAZO_H_
 
 #include "../include/init_master.h"
-#include <semaphore.h>
 
 void iniciar_planificador();
 void crear_hilo_planificador_fifo();

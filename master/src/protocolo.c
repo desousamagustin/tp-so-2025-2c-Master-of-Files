@@ -88,6 +88,8 @@ void master_atender_worker(void *socket)
     list_add(lista_worker, nuevo_worker);
     pthread_mutex_unlock(&mutex_lista_workers);
 
+	sem_post(&sem_worker_libre);
+
 	while (1)
 	{
 		// Se queda esperando a que worker le envie algo

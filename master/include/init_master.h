@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <utils/conexion.h>
 #include <utils/util.h>
+#include <semaphore.h>
 
 typedef struct
 {
@@ -47,6 +48,7 @@ typedef struct
 
 extern pthread_mutex_t mutex_lista_workers;
 extern pthread_mutex_t mutex_lista_query;
+extern sem_t sem_worker_libre;
 
 extern uint32_t contador_pid;
 extern t_list* lista_worker;

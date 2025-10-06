@@ -2,6 +2,7 @@
 
 pthread_mutex_t mutex_lista_workers = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_query     = PTHREAD_MUTEX_INITIALIZER;
+sem_t sem_worker_libre;
 
 t_list* lista_worker = NULL;
 t_list* lista_query    = NULL;
@@ -10,8 +11,12 @@ uint32_t contador_pid = 0;
 
 void iniciar_modulo(char *ruta_config)
 {   
+    
+    sem_init(&sem_worker_libre, 0, 0);
+
     lista_worker = list_create();
     lista_query   = list_create();
+    
     cargar_config_master(ruta_config);
 }
 
