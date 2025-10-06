@@ -6,6 +6,8 @@ void* atender_master(void* socket_m) {
 
     while(1) {
         int cod_op = recibir_operacion(socket_master);
+
+        
         //t_list* paquete = recibir_paquete(socket_master);
 
         //if(!paquete) {

@@ -37,7 +37,6 @@ void inicializar_logger() {
     return;
 }
 
-void init_worker(char* config) {
-    inicializar_config(config);
-    inicializar_logger();
+void init_worker(uint32_t tam_pagina,char* config) {
+    
 }

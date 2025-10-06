@@ -11,7 +11,8 @@
 extern t_log* logger_worker;
 extern t_config* config_worker;
 
-void iniciar_conexiones();
+int conectar_con_storage(uint32_t*);
+int conectar_con_master();
 uint32_t realizar_handshake(int);
 void finalizar_conexiones();
 
