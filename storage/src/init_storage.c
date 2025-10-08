@@ -4,15 +4,7 @@
 #include <commons/config.h>
 #include <commons/log.h>
 
-#include <sys/stat.h>
-#include <dirent.h>
-#include <errno.h>
-#include <limits.h>
-#include <string.h>
-#include <stdlib.h>
-#include <stdio.h>
-#include <stdbool.h>
-#include <unistd.h>
+
 
 static bool file_exists(const char* path) {
     struct stat st;
@@ -149,34 +141,139 @@ bool formatear_fs(const char* raiz) {
     char hash_index_path[PATH_MAX];
     char phys_path[PATH_MAX];
     char files_path[PATH_MAX];
+    char init_file_path[PATH_MAX];
+    char init_logical_path[PATH_MAX];
+    char init_root_path[PATH_MAX];
+
 
     snprintf(bitmap_path,     sizeof(bitmap_path),     "%s/bitmap.bin",               raiz);
     snprintf(hash_index_path, sizeof(hash_index_path), "%s/blocks_hash_index.config", raiz);
     snprintf(phys_path,       sizeof(phys_path),       "%s/physical_blocks",          raiz);
     snprintf(files_path,      sizeof(files_path),      "%s/files",                    raiz);
+    snprintf(init_file_path,      sizeof(init_file_path),      "%s/files/initial_file/BASE",                    raiz);
+    snprintf(init_logical_path,      sizeof(init_logical_path),      "%s/files/initial_file/BASE/logical_blocks",                    raiz);
+    snprintf(init_root_path, sizeof(init_root_path), "%s/files/initial_file", raiz);
 
-    if (!validar_directorio(phys_path) || !validar_directorio(files_path)) {
-        log_error(logger_storage, "No pude crear directorios base (%s / %s)", phys_path, files_path);
+
+    //crear directorios base
+    if (!validar_directorio(phys_path) ||
+        !validar_directorio(files_path) ||
+        !validar_directorio(init_root_path) ||
+        !validar_directorio(init_file_path) ||
+        !validar_directorio(init_logical_path)) {
+        log_error(logger_storage, "No pude crear directorios base del FS");
         return false;
     }
 
-    long total_blocks = storage_runtime.fs_size / storage_runtime.block_size;
-    long bitmap_bytes = (total_blocks + 7) / 8;
-
-    FILE* fb = fopen(bitmap_path, "wb");
-    if (!fb) {
-        log_error(logger_storage, "No pude crear %s", bitmap_path);
-        return false;
-    }
-    void* zeros = calloc(1, bitmap_bytes);
-    if (zeros && bitmap_bytes > 0) fwrite(zeros, 1, bitmap_bytes, fb);
-    fclose(fb);
-    free(zeros);
+    //creo blocks_hash_index.config vacio
 
     FILE* fh = fopen(hash_index_path, "w");
     if (fh) fclose(fh);
 
-    log_info(logger_storage, "FRESH_START: FS formateado (blocks=%ld, bitmap=%ld bytes)",total_blocks, bitmap_bytes);
+    long block_size = storage_runtime.block_size;
+    long total_blocks = storage_runtime.fs_size / storage_runtime.block_size;
+    long bitmap_bytes = (total_blocks + 7) / 8;
+
+    if(block_size <=0 || total_blocks <= 0 || storage_runtime.block_size % block_size != 0)
+    {
+        log_error(logger_storage, "Tamaños inválidos: FS_SIZE=%d BLOCK_SIZE=%d",storage_runtime.fs_size, storage_runtime.block_size);
+        return false;    
+    }
+
+    {
+        FILE* fb = fopen(bitmap_path, "wb");
+        if (!fb) {
+            log_error(logger_storage, "No pude crear %s", bitmap_path);
+            return false;
+        }
+        void* bm = calloc(1, bitmap_bytes);
+        if (!bm && bitmap_bytes > 0) {
+            fclose(fb);
+            log_error(logger_storage, "Sin memoria para bitmap (%ld bytes)", bitmap_bytes);
+            return false;
+        }
+        if (bitmap_bytes > 0) {
+            ((unsigned char*)bm)[0] |= 0x01; // ocupa bloque 0
+            fwrite(bm, 1, bitmap_bytes, fb);
+        }
+        fclose(fb);
+        free(bm);
+    }
+
+    for (long i = 0; i < total_blocks; ++i) {
+        char pblk[PATH_MAX];
+        snprintf(pblk, sizeof(pblk), "%s/block%04ld.dat", phys_path, i);
+        int fd = open(pblk, O_CREAT | O_RDWR, 0644);
+        if (fd == -1) {
+            log_error(logger_storage, "No se pudo crear %s: %s", pblk, strerror(errno));
+            return false;
+        }
+        if (ftruncate(fd, (off_t)block_size) == -1) {
+            log_error(logger_storage, "No se pudo truncar %s: %s", pblk, strerror(errno));
+            close(fd);
+            return false;
+        }
+        close(fd);
+    }
+
+    // Crear hard link logical_blocks/000000.dat -> physical_blocks/block0000.dat
+    char phys0[PATH_MAX], logical0[PATH_MAX];
+    snprintf(phys0,   sizeof(phys0),   "%s/block0000.dat", phys_path);
+    snprintf(logical0,sizeof(logical0),"%s/000000.dat",    init_logical_path);
+
+    // asegurar que phys0 exista
+    if (!file_exists(phys0)) {
+        log_error(logger_storage, "No existe %s (error creando bloques físicos)", phys0);
+        return false;
+    }
+    // reemplazar si ya existía
+    unlink(logical0);
+    if (link(phys0, logical0) == -1) {
+        log_error(logger_storage, "link(%s -> %s) falló: %s", logical0, phys0, strerror(errno));
+        return false;
+    }
+
+    {
+        int fd0 = open(phys0, O_WRONLY);
+        if (fd0 == -1) {
+            log_error(logger_storage, "Abrir %s falló: %s", phys0, strerror(errno));
+            return false;
+        }
+        char *buf = malloc((size_t)block_size);
+        if (!buf) {
+            close(fd0);
+            log_error(logger_storage, "Sin memoria para buffer de bloque inicial");
+            return false;
+        }
+        memset(buf, '0', (size_t)block_size);
+        ssize_t wr = write(fd0, buf, (size_t)block_size);
+        free(buf);
+        if (wr != (ssize_t)block_size) {
+            log_error(logger_storage, "Escritura incompleta del bloque 0");
+            close(fd0);
+            return false;
+        }
+        fsync(fd0);
+        close(fd0);
+    }
+
+    // metadata.config en BASE
+    {
+        char meta[PATH_MAX];
+        snprintf(meta, sizeof(meta), "%s/metadata.config", init_file_path);
+        FILE* fm = fopen(meta, "w");
+        if (!fm) {
+            log_error(logger_storage, "metadata.config: %s", strerror(errno));
+            return false;
+        }
+        // Claves legibles y simples
+        fprintf(fm, "TAMANIO=%ld\n", block_size);
+        fprintf(fm, "ESTADO=WORK_IN_PROGRESS\n");
+        fclose(fm);
+    }
+
+    log_info(logger_storage, "FRESH_START: FS listo. blocks=%ld, block_size=%ld, bitmap=%ld bytes (bloque 0 ocupado)", total_blocks, block_size, bitmap_bytes);
+    log_info(logger_storage, "BASE creado: hardlink logical_blocks/000000.dat -> physical_blocks/block0000.dat (relleno con '0')");
     return true;
 }
 

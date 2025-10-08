@@ -24,6 +24,9 @@ typedef struct {
 extern t_log* logger_storage;
 extern t_storage_config* storage_config;
 extern t_storage_runtime storage_runtime;
+extern int workers_online;
+extern pthread_mutex_t mx_workers;
+
 
 extern int fd_server;
 
