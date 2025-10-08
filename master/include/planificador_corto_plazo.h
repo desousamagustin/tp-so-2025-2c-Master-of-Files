@@ -8,10 +8,13 @@ void crear_hilo_planificador_fifo();
 void crear_hilo_planificador_prioridades();
 void* planificar_fifo();
 void* planificar_prioridades();
+void pasar_ready_a_running(t_query * query);
 
 extern pthread_mutex_t mutex_lista_ready;
+extern pthread_mutex_t mutex_lista_running;
 extern sem_t sem_corto_plazo;
 
 extern t_list* lista_ready;
+extern t_list* lista_running;
 
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

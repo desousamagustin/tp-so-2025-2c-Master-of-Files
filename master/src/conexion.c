@@ -31,7 +31,7 @@ void iniciar_conexiones(char *ip_master) {
                 pthread_detach(hilo_cliente);
                 break;
             default:
-                log_error(logger_master, "Cliente desconocido con handshake: %d", handshake);
+                //log_error(logger_master, "Cliente desconocido con handshake: %d", handshake);
                 close(socket_cliente);
                 free(socket_nuevo);
                 break;

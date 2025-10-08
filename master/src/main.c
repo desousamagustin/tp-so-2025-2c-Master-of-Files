@@ -9,6 +9,7 @@ int main(int argc, char* argv[]) {
     char *ip_master = "127.0.0.1";
 
     iniciar_modulo(path_config);
+    iniciar_planificador();
     iniciar_conexiones(ip_master);
     
     log_destroy(logger_master);

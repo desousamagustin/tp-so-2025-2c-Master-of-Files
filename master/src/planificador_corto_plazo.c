@@ -2,14 +2,19 @@
 
 
 pthread_mutex_t mutex_lista_ready  = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_running  = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_corto_plazo;
 
 t_list* lista_ready = NULL;
+t_list* lista_running = NULL;
+
 
 void iniciar_planificador(){
 
     sem_init(&sem_corto_plazo, 0, 0);
-
+    lista_ready  = list_create();
+    lista_running  = list_create();
+ 
     if (strcmp(config_master->algoritmo_planificacion, "FIFO") == 0)
     {
         crear_hilo_planificador_fifo();
@@ -43,10 +48,18 @@ void* planificar_fifo()
     while (1)
     {
         sem_wait(&sem_corto_plazo);
+        sem_wait(&sem_worker_libre);
+
+	    log_info(logger_master, "FIFO corto plazo");
 
         pthread_mutex_lock(&mutex_lista_ready);
 		int cant_procesos_ready = list_size(lista_ready);
+        if(cant_procesos_ready > 0){
+            t_query * query = list_remove(lista_ready, 0);
+            pasar_ready_a_running(query);
+        }
 		pthread_mutex_unlock(&mutex_lista_ready);
+
         return NULL;
     }
 }
@@ -61,3 +74,8 @@ void* planificar_prioridades()
     }
 }
 
+void pasar_ready_a_running(t_query * query){
+    pthread_mutex_lock(&mutex_lista_running);
+		list_add(lista_running , query);
+	pthread_mutex_unlock(&mutex_lista_running);
+}
