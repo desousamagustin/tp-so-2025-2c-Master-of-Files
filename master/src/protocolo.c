@@ -1,0 +1,102 @@
+#include "../include/protocolo.h"
+
+
+void master_atender_query_control(void *socket)
+{
+	int fd_query_control = *((int *)socket);
+	free(socket);
+	
+	log_info(logger_master, "Handshake realizado con cliente QUERY CONTROL: %d", fd_query_control);
+
+	uint32_t response = HANDSHAKE_OK;
+	int bytes_enviados = send(fd_query_control, &response, sizeof(response), 0);
+
+	if (bytes_enviados == -1) {
+        log_error(logger_master, "Fallo al enviar handshake a Query Control");
+        close(fd_query_control);
+        return;
+    }
+
+    log_info(logger_master, "Handshake de respuesta enviado correctamente a QUERY CONTROL");
+
+	while (1)
+	{
+		// Se queda esperando a que query control le envie algo
+		int cod_op = recibir_operacion(fd_query_control);
+
+		t_list *paquete = recibir_paquete(fd_query_control);
+
+		if (!paquete)
+		{
+			log_error(logger_master, "Error al recibir paquete de QUERY CONTROL");
+			break;
+		}
+
+		switch (cod_op)
+		{
+
+		case HANDSHAKE_QUERY_CONTROL:
+			char *path_query = ((char*)list_get(paquete, 0));
+			uint32_t prioridad = *((uint32_t*)list_get(paquete, 1));
+			log_info(logger_master, "Se recibió path_query: %s con prioridad: %d", path_query, prioridad);
+			crear_pcb(path_query,fd_query_control,prioridad);
+
+			break;
+		case -1:
+			log_error(logger_master, "QUERY CONTROL se desconecto. Terminando servidor.\n");
+			list_destroy_and_destroy_elements(paquete, free);
+			return;
+			break;
+
+		default:
+			log_error(logger_master, "Operacion desconocida");
+			break;
+		}
+		list_destroy_and_destroy_elements(paquete, free);
+	}
+}
+
+void master_atender_worker(void *socket)
+{
+	int fd_worker = *((int *)socket);
+
+	free(socket);
+	op_code response;
+	log_info(logger_master, "Handshake realizado con cliente WORKER: %d", fd_worker);
+	response = HANDSHAKE_OK;
+
+	if (send(fd_worker, &response, sizeof(uint32_t), 0) != sizeof(uint32_t))
+	{
+		log_error(logger_master, "Error al enviar respuesta de handshake a cliente");
+		return;
+	}
+
+	while (1)
+	{
+		// Se queda esperando a que worker le envie algo
+		int cod_op = recibir_operacion(fd_worker);
+
+		t_list *paquete = recibir_paquete(fd_worker);
+
+		if (!paquete)
+		{
+			log_error(logger_master, "Error al recibir paquete de WORKER");
+			break;
+		}
+
+		switch (cod_op)
+		{
+
+		case -1:
+			log_error(logger_master, "WORKER se desconecto. Terminando servidor.\n");
+			list_destroy_and_destroy_elements(paquete, free);
+			return;
+			break;
+
+		default:
+			log_error(logger_master, "Operacion desconocida");
+			break;
+		}
+		list_destroy_and_destroy_elements(paquete, free);
+	}
+}

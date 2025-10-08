@@ -7,12 +7,72 @@ int conectar_con_master()
     return crear_conexion(logger_queryControl, "MASTER", ip, puerto);
 }
 
-void handshake_con_master(int socket_master, const char* path_query,const char* prioridad)
+void handshake_con_master(int socket_master, const char* path_query,uint32_t prioridad)
 {
-    // t_paquete *paquete = crear_paquete(HANDSHAKE);
-    // agregar_a_paquete(paquete, nombre_dispositivo, strlen(nombre_dispositivo) + 1);
-    // enviar_paquete(paquete, socket_kernel);
-    // eliminar_paquete(paquete);
+    
+    uint32_t handshake_queryControl  = HANDSHAKE_QUERY_CONTROL;
 
-    // log_info(logger_queryControl, "Handshake enviado al Kernel: %s", nombre_dispositivo);
+    if (send(socket_master, &handshake_queryControl, sizeof(uint32_t), 0) == -1) {
+        log_error(logger_queryControl, "Fallo al enviar handshake a Master");
+        close(socket_master);
+        return false;
+    }
+    
+    uint32_t handshake_response;
+    int bytes_recibidos = recv(socket_master, &handshake_response, sizeof(handshake_response), MSG_WAITALL);
+
+    if (bytes_recibidos <= 0) {
+        log_error(logger_queryControl, "Error al recibir respuesta de handshake con MASTER");
+        close(socket_master);
+        return false;
+    }
+    
+    if (handshake_response == HANDSHAKE_OK)
+    {
+        log_info(logger_queryControl,"Handshake correcto con MASTER");
+    }
+    else
+    {
+        log_info(logger_queryControl, "Error en handshake con MASTER");
+        log_info(logger_queryControl, "Cerrando conexión con MASTER");
+        close(socket_master);
+    }
+
+    t_paquete *paquete = crear_paquete(HANDSHAKE_QUERY_CONTROL);
+    agregar_a_paquete(paquete, path_query, strlen(path_query) + 1);
+    agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_master);
+    eliminar_paquete(paquete);
+    log_info(logger_queryControl, "## Solicitud de ejecución de Query: <%s>, prioridad: <%d>", path_query, prioridad);
+}
+
+
+void *atender_master(void *arg)
+{
+    int socket_master = *(int *)arg;
+
+    while (1)
+    {
+        int cod_op = recibir_operacion(socket_master);
+        if (cod_op <= 0)
+        {
+            log_error(logger_queryControl, "Error al recibir operación de MASTER o desconexión.");
+            break;
+        }
+    
+        switch (cod_op)
+        {
+        case LECTURA_ARCHIVO:
+            log_info(logger_queryControl, "## Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>");
+            break;
+        case QUERY_FINALIZADA:
+             log_info(logger_queryControl, "## Query Finalizada - <MOTIVO>");
+             break;
+        default:
+            log_info(logger_queryControl, "Código de operación desconocido: %d", cod_op);
+            break;
+        }
+    }
+
+    return NULL;
 }
