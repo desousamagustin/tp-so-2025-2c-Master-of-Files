@@ -54,11 +54,17 @@ void* planificar_fifo()
 
         pthread_mutex_lock(&mutex_lista_ready);
 		int cant_procesos_ready = list_size(lista_ready);
+        pthread_mutex_unlock(&mutex_lista_ready);
+        
         if(cant_procesos_ready > 0){
+
+            pthread_mutex_lock(&mutex_lista_ready);
             t_query * query = list_remove(lista_ready, 0);
+            pthread_mutex_unlock(&mutex_lista_ready);
+
             pasar_ready_a_running(query);
+            enviar_query_a_worker(query);
         }
-		pthread_mutex_unlock(&mutex_lista_ready);
 
         return NULL;
     }
@@ -74,8 +80,33 @@ void* planificar_prioridades()
     }
 }
 
-void pasar_ready_a_running(t_query * query){
+void pasar_ready_a_running(t_query* query){
     pthread_mutex_lock(&mutex_lista_running);
 		list_add(lista_running , query);
 	pthread_mutex_unlock(&mutex_lista_running);
+}
+
+void enviar_query_a_worker(t_query* query){
+    t_worker* worker_libre = obtener_worker_disponible();
+
+    if(worker_libre !=NULL){
+        t_paquete *paquete = crear_paquete(ENVIO_QUERY);
+        agregar_a_paquete(paquete, query->path_query, strlen(query->path_query) + 1);
+        // agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
+        enviar_paquete(paquete, worker_libre->socket);
+        eliminar_paquete(paquete);
+    }
+}
+t_worker* obtener_worker_disponible(){
+    pthread_mutex_lock(&mutex_lista_workers);
+    for(int i=0;i<list_size(lista_worker);i++ ){
+        t_worker* worker_libre = list_get(lista_worker,i);
+        if(worker_libre->estado == FREE){
+            worker_libre->estado = EXECUTE;
+            pthread_mutex_unlock(&mutex_lista_workers);
+            return worker_libre;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_workers);
+    return NULL;
 }
