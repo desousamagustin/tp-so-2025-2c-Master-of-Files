@@ -2,6 +2,8 @@
 
 t_log* logger_worker;
 t_config* config_worker;
+t_list* instrucciones_queries;
+pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 
 void inicializar_config(char* nombre_config) {
     char* prefijo = "config/";
@@ -38,5 +40,5 @@ void inicializar_logger() {
 }
 
 void init_worker(uint32_t tam_pagina,char* config) {
-    
+    instrucciones_queries = list_create();
 }

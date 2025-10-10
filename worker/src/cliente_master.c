@@ -2,19 +2,30 @@
 
 void* atender_master(void* socket_m) {
     int socket_master = *(int *)socket_m;
-    free(socket_m);
 
     while(1) {
         int cod_op = recibir_operacion(socket_master);
-
         
-        //t_list* paquete = recibir_paquete(socket_master);
+        t_list* paquete = recibir_paquete(socket_master);
 
-        //if(!paquete) {
-            //log_error(logger_worker,"Error al recibir paquete de Master");
-            //break;
-        //}
+        if(!paquete) {
+            log_error(logger_worker,"Error al recibir paquete de Master");
+            break;
+        }
 
-        
+        switch (cod_op) {
+            case EXEC_QUERY:
+                log_info(logger_worker,"Ejecutando query...");
+                t_solicitud_query* query = deserializar_solicitud_query(paquete);
+
+                leer_instrucciones_query(query);
+
+                
+                break;
+            //case DESALOJO_QUERY:
+                // Liberar instrucciones de la query
+                // Devolver pc
+                //break;
+        }
     }
 }  

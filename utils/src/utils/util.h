@@ -31,7 +31,10 @@ typedef  enum
 
 //--------------QUERY CONTROL - MASTER ----------------
     LECTURA_ARCHIVO,
-    QUERY_FINALIZADA
+    QUERY_FINALIZADA,
+
+//--------------MASTER - WORKER ----------------
+    EXEC_QUERY
 
 } op_code; 
 
