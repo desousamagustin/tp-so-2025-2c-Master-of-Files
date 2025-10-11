@@ -34,7 +34,17 @@ typedef  enum
     QUERY_FINALIZADA,
 
 // ----------- MASTER - WORKER --------------------
-    ENVIO_QUERY
+    ENVIO_QUERY,
+
+//--------------STORAGE - MASTER ----------------
+    OP_CREATE   = 10,
+    OP_TRUNCATE = 11,
+    OP_TAG      = 12,
+    OP_COMMIT   = 13,
+    OP_WRITE    = 14,
+    OP_READ     = 15,
+    OP_DELETE   = 16,
+    OP_FLUSH    = 17
 
 } op_code; 
 
