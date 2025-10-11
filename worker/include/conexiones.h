@@ -11,8 +11,7 @@
 extern t_log* logger_worker;
 extern t_config* config_worker;
 
-void iniciar_conexiones(uint32_t);
-uint32_t realizar_handshake(int, uint32_t);
+uint32_t realizar_handshake(int,uint32_t);
 void finalizar_conexiones();
 
 #endif
