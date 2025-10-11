@@ -7,12 +7,13 @@
 #include <sys/socket.h>
 #include <stdint.h>
 #include "../../utils/src/utils/util.h"
+#include <utils/conexion.h>
 
 extern t_log* logger_worker;
 extern t_config* config_worker;
 
-void iniciar_conexiones(uint32_t);
-uint32_t realizar_handshake(int, uint32_t);
+void iniciar_conexiones(char*);
+uint32_t realizar_handshake(int, uint32_t, char*);
 void finalizar_conexiones();
 
 #endif

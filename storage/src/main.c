@@ -10,8 +10,6 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "No se pudo inicializar configuración módulo storage");
         return EXIT_FAILURE;
     }
-    fprintf(stderr, "HOla \n");
-
 
     /////////////////////////////////////////// INICIAR SERVIDOR ///////////////////////////////////////////
 

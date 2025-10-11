@@ -38,7 +38,9 @@ void* conexion_con_worker(){
         return;
     }
     log_trace(logger_storage, "Handshake con Worker realizado con éxito");
-    
+
+    // Recibir id de Worker
+    char* id_worker = recibir_id_worker(socket_cliente_worker);
 }
 
 ///////////////////////////////////// HANDSHAKE WORKER ////////////////////////////////////

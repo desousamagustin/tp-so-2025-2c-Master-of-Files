@@ -82,6 +82,9 @@ void master_atender_worker(void *socket)
 		return;
 	}
 
+	// Recibir id de Worker
+    char* id_worker = recibir_id_worker(fd_worker);
+
 	t_worker* nuevo_worker = crear_estructura_worker(&fd_worker);
 
     pthread_mutex_lock(&mutex_lista_workers);

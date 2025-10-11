@@ -109,3 +109,14 @@ op_code recibir_operacion_code(int socket_cliente) {
 	return cod_op;
 
 }
+
+char* recibir_id_worker(uint32_t socket_cliente){
+    uint32_t id_length;
+
+    recv(socket_cliente, &id_length, sizeof(uint32_t), MSG_WAITALL);
+    char* id = malloc(id_length);
+
+    recv(socket_cliente, id, id_length, MSG_WAITALL);
+
+    return id;
+}

@@ -2,7 +2,7 @@
 
 int main(int argc, char* argv[]) {
     char* config = "config_prueba.config"; //argv[1]; // Config del Worker
-    uint32_t id_worker = 0; //atoi(argv[2]); // ID del Worker
+    char* id_worker = "nro1"; //atoi(argv[2]); // ID del Worker
     
     //if(argc < 3) {
         //log_error(logger_worker,"Parámetros insuficientes. Finalizando Worker...");
