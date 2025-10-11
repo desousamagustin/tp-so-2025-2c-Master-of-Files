@@ -1,11 +1,21 @@
 #ifndef CONEXION_H
 #define CONEXION_H
 
-#include <utils/conexion.h>
 #include "../include/globals.h"
+#include "../include/protocolo.h"
 
-void* crear_server_storage();
-void* conexion_con_worker();
-int handshake_con_worker(int fd_server);
+#include <utils/conexion.h>  
 
-#endif
+#include <pthread.h>
+#include <stdint.h>
+#include <signal.h>
+#include <errno.h>
+
+void* crear_server_storage(void* _unused);
+void* conexion_con_worker(void* _unused); 
+
+
+
+extern pthread_t hilo_servidor;
+
+#endif // CONEXION_H

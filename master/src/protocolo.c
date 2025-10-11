@@ -75,8 +75,8 @@ void master_atender_worker(void *socket)
 	op_code response;
 	log_info(logger_master, "Handshake realizado con cliente WORKER: %d", fd_worker);
 	response = HANDSHAKE_OK;
-
-	if (send(fd_worker, &response, sizeof(uint32_t), 0) != sizeof(uint32_t))
+	
+	if (send(fd_worker, &response, sizeof(op_code), 0) != sizeof(op_code))
 	{
 		log_error(logger_master, "Error al enviar respuesta de handshake a cliente");
 		return;

@@ -13,7 +13,7 @@ extern t_log* logger_worker;
 extern t_config* config_worker;
 
 void iniciar_conexiones(char*);
-uint32_t realizar_handshake(int, uint32_t, char*);
+op_code realizar_handshake(int, uint32_t, char*);
 void finalizar_conexiones();
 
 #endif
