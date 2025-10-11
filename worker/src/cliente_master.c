@@ -19,6 +19,7 @@ void* atender_master(void* socket_m) {
                 log_info(logger_worker,"Ejecutando query...");
                 t_solicitud_query* query = deserializar_solicitud_query(paquete);
 
+                crear_tabla_paginas(query);
                 leer_instrucciones_query(query);
 
                 

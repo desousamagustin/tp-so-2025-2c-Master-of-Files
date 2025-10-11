@@ -16,6 +16,18 @@ t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
     return solicitud_query;
 }
 
+void crear_tabla_paginas(t_solicitud_query* query) {
+    t_tabla_paginas* tabla = malloc(sizeof(t_tabla_paginas));
+    tabla->pid = query->pid;
+    tabla->paginas = list_create();
+
+    pthread_mutex_lock(&mutex_tablas_paginas);
+    list_add(tablas_paginas,tabla);
+    pthread_mutex_unlock(&mutex_tablas_paginas);
+    
+    return;
+}
+
 void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     char *base_path = "src/queries/";
     char *nombre_archivo = solicitud_query->query;

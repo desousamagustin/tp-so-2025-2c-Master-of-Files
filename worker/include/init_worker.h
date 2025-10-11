@@ -6,6 +6,15 @@
 extern t_log* logger_worker;
 extern t_config* config_worker;
 
+typedef struct {
+    uint32_t frame;
+    uint32_t bit_validez;
+} t_pagina;
+
+typedef struct {
+    uint32_t pid;
+    t_list* paginas;
+} t_tabla_paginas;
 
 void inicializar_logger();
 void inicializar_config(char*);
