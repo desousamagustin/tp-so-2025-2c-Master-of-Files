@@ -31,7 +31,17 @@ typedef  enum
 
 //--------------QUERY CONTROL - MASTER ----------------
     LECTURA_ARCHIVO,
-    QUERY_FINALIZADA
+    QUERY_FINALIZADA,
+
+//--------------STORAGE - MASTER ----------------
+    OP_CREATE   = 10,
+    OP_TRUNCATE = 11,
+    OP_TAG      = 12,
+    OP_COMMIT   = 13,
+    OP_WRITE    = 14,
+    OP_READ     = 15,
+    OP_DELETE   = 16,
+    OP_FLUSH    = 17
 
 } op_code; 
 
