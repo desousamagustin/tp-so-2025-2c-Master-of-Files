@@ -100,3 +100,98 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
 
     return;
 }
+
+// --- Implementación de cada instrucción ---
+
+void ejecutar_create(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+    t_paquete* paquete = crear_paquete(OP_CREATE);
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    
+    enviar_paquete(paquete, socket_storage);
+
+    // Esperar respuesta del Storage
+    op_code respuesta = recibir_operacion(socket_storage);
+    // if (respuesta == OPERACION_FALLIDA) {
+    //     log_error(logger_worker, "Query %d: Falló la operación CREATE en Storage.", pid);
+    //     // Manejar finalización de la query por error
+    // }
+}
+
+void ejecutar_truncate(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+    t_paquete* paquete = crear_paquete(OP_TRUNCATE);
+    
+    uint32_t tamanio = atoi(instruccion->parametro[1]);
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
+
+    enviar_paquete(paquete, socket_storage);
+    
+    // Esperar respuesta del Storage
+    recibir_operacion(socket_storage);
+}
+
+void ejecutar_read(t_instruccion* instruccion, int socket_storage, int socket_master, uint32_t pid) {
+    t_paquete* peticion_bloque = crear_paquete(OP_READ);
+
+    uint32_t direccion_base = atoi(instruccion->parametro[1]);
+    // uint32_t nro_bloque = direccion_base / config_worker->tam_pagina;
+
+    agregar_a_paquete(peticion_bloque, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    // agregar_a_paquete(peticion_bloque, &nro_bloque, sizeof(uint32_t));
+    enviar_paquete(peticion_bloque, socket_storage);
+
+    // Esperar respuesta storage
+    op_code cod_op = recibir_operacion(socket_storage);
+    t_list* lista_datos = recibir_paquete(socket_storage);
+    char* contenido_leido = list_get(lista_datos, 0);
+
+    // Enviar datos a master
+    // t_paquete* paquete_a_master = crear_paquete(OP_ENVIAR_LECTURA);
+    // agregar_a_paquete(paquete_a_master, &pid, sizeof(uint32_t));
+    // agregar_a_paquete(paquete_a_master, contenido_leido, strlen(contenido_leido) + 1);
+    // enviar_paquete(paquete_a_master, socket_master);
+    
+    // list_destroy_and_destroy_elements(lista_datos, free);
+}
+
+void ejecutar_flush(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+
+    log_info(logger_worker, "Query %d: Iniciando FLUSH para %s.", pid, instruccion->parametro[0]);
+    
+    t_paquete* paquete = crear_paquete(OP_FLUSH);
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    enviar_paquete(paquete, socket_storage);
+    recibir_operacion(socket_storage);
+}
+
+void ejecutar_commit(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+    // Primero, se debe hacer un FLUSH implícito
+    ejecutar_flush(instruccion, socket_storage, pid);
+
+    t_paquete* paquete = crear_paquete(OP_COMMIT);
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    enviar_paquete(paquete, socket_storage);
+    recibir_operacion(socket_storage);
+}
+
+void ejecutar_tag(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+    t_paquete* paquete = crear_paquete(OP_TAG);
+
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    agregar_a_paquete(paquete, instruccion->parametro[1], strlen(instruccion->parametro[1]) + 1);
+    enviar_paquete(paquete, socket_storage);
+    recibir_operacion(socket_storage);
+}
+
+void ejecutar_delete(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+    t_paquete* paquete = crear_paquete(OP_DELETE);
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    enviar_paquete(paquete, socket_storage);
+    recibir_operacion(socket_storage);
+}
+
+void ejecutar_end(int socket_master, uint32_t pid) {
+    // t_paquete* paquete = crear_paquete(OP_END);
+    // agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    // enviar_paquete(paquete, socket_master);
+}
