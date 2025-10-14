@@ -16,12 +16,11 @@ void* atender_master(void* socket_m) {
 
         switch (cod_op) {
             case ENVIO_QUERY:
-                log_info(logger_worker,"Ejecutando query...");
                 t_solicitud_query* query = deserializar_solicitud_query(paquete);
+                log_info(logger_worker, "PID: %u, PC: %u, Query: %s", query->pid, query->pc, query->query); 
 
                 crear_tabla_paginas(query);
                 leer_instrucciones_query(query);
-
                 
                 break;
             //case DESALOJO_QUERY:

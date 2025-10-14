@@ -4,15 +4,13 @@ pthread_t hilo_master;
 
 int main(int argc, char* argv[]) {
 
-    // if (argc < 3)
-    // {
-    //     printf("faltó la config, la query y prioridad como argumento.\n");
-    //     return -1;
-    // }
+    char *path_config;
+    char *path_query;
+    uint32_t prioridad;
 
-    char *path_config = "config/query_control.config"; //argv[0];
-    char *path_query = "aa";//argv[1];
-    uint32_t prioridad = 1; //argv[2];
+    path_config = (argc > 1) ? argv[1] : "config/query_control.config";
+    path_query  = (argc > 2) ? argv[2] : "aa";
+    prioridad   = (argc > 3) ? atoi(argv[3]) : 1;
     
     if (!inicializar_queryControl(path_config))
     {

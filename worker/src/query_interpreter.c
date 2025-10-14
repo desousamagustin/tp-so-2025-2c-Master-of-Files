@@ -4,14 +4,10 @@
 
 t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
     t_solicitud_query* solicitud_query = malloc(sizeof(t_solicitud_query));
-    uint32_t tam_query;
 
     solicitud_query->pid = *((uint32_t *)list_get(paquete, 0));
     solicitud_query->pc = *((uint32_t *)list_get(paquete, 1));
-    tam_query = list_get(paquete, 2);
-    solicitud_query->query = malloc(tam_query);
-
-    strcpy(solicitud_query->query,list_get(paquete, 3));
+ 	solicitud_query->query = strdup((char*) list_get(paquete, 2));
 
     return solicitud_query;
 }

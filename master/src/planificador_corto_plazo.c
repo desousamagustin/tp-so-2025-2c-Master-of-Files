@@ -76,6 +76,23 @@ void* planificar_prioridades()
     while (1)
     {
         sem_wait(&sem_corto_plazo);
+        sem_wait(&sem_worker_libre);
+
+	    log_info(logger_master, "PRIORIDADES corto plazo");
+
+        pthread_mutex_lock(&mutex_lista_ready);
+		int cant_procesos_ready = list_size(lista_ready);
+        pthread_mutex_unlock(&mutex_lista_ready);
+        
+        if(cant_procesos_ready > 0){
+
+            pthread_mutex_lock(&mutex_lista_ready);
+            t_query * query = list_remove(lista_ready, 0);
+            pthread_mutex_unlock(&mutex_lista_ready);
+
+            pasar_ready_a_running(query);
+            enviar_query_a_worker(query);
+        }
         return NULL;
     }
 }
@@ -90,9 +107,13 @@ void enviar_query_a_worker(t_query* query){
     t_worker* worker_libre = obtener_worker_disponible();
 
     if(worker_libre !=NULL){
+
+	    log_info(logger_master, "Enviando Query");
+
         t_paquete *paquete = crear_paquete(ENVIO_QUERY);
+        agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
+        agregar_a_paquete(paquete, &(query->pc), sizeof(uint32_t));
         agregar_a_paquete(paquete, query->path_query, strlen(query->path_query) + 1);
-        // agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
         enviar_paquete(paquete, worker_libre->socket);
         eliminar_paquete(paquete);
     }
