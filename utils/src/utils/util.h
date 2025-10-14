@@ -35,6 +35,7 @@ typedef  enum
 
 // ----------- MASTER - WORKER --------------------
     ENVIO_QUERY,
+    DESALOJAR_QUERY,
 
 //--------------STORAGE - MASTER ----------------
     OP_CREATE   = 10,
