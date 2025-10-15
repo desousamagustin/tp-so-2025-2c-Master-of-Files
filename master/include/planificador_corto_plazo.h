@@ -6,8 +6,10 @@
 void iniciar_planificador();
 void crear_hilo_planificador_fifo();
 void crear_hilo_planificador_prioridades();
+void crear_hilo_aging();
 void* planificar_fifo();
 void* planificar_prioridades();
+void* aplicar_aging() ;
 void pasar_ready_a_running(t_query * query);
 t_worker* obtener_worker_disponible();
 void enviar_query_a_worker(t_query* query);

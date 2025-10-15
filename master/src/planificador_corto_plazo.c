@@ -22,6 +22,7 @@ void iniciar_planificador(){
     else if(strcmp(config_master->algoritmo_planificacion, "PRIORIDADES") == 0)
     {
         crear_hilo_planificador_prioridades();
+        crear_hilo_aging();
     }
     else
     {
@@ -42,15 +43,21 @@ void crear_hilo_planificador_prioridades(){
     pthread_detach(hilo_planificador);
 }
 
+void crear_hilo_aging() {
+    pthread_t hilo_aging;
+    pthread_create(&hilo_aging, NULL, aplicar_aging, NULL);
+    pthread_detach(hilo_aging);
+}
+
 void* planificar_fifo()
 {
-    // mueve procesos de ready a exec
+	log_info(logger_master, "FIFO corto plazo");
+    
     while (1)
     {
         sem_wait(&sem_corto_plazo);
         sem_wait(&sem_worker_libre);
 
-	    log_info(logger_master, "FIFO corto plazo");
 
         pthread_mutex_lock(&mutex_lista_ready);
 		int cant_procesos_ready = list_size(lista_ready);
@@ -73,25 +80,27 @@ void* planificar_fifo()
 
 void* planificar_prioridades()
 {
-    // mueve procesos de ready a exec
+   
+   log_info(logger_master, "PRIORIDADES CON AGING");
+
     while (1)
     {
         sem_wait(&sem_corto_plazo);
+
         int cant_workers_libres;
         sem_getvalue(&(sem_worker_libre),&cant_workers_libres);
 
-	    log_info(logger_master, "PRIORIDADES CON AGING");
-
         pthread_mutex_lock(&mutex_lista_ready);
-        list_sort(lista_ready,comparar_por_prioridad);
-		int cant_procesos_ready = list_size(lista_ready);
+            list_sort(lista_ready,comparar_por_prioridad);
+            int cant_procesos_ready = list_size(lista_ready);
         pthread_mutex_unlock(&mutex_lista_ready);
         
         if(cant_procesos_ready > 0 && cant_workers_libres > 0){
 
             sem_wait(&sem_worker_libre);
+
             pthread_mutex_lock(&mutex_lista_ready);
-            t_query * query = list_remove(lista_ready, 0);
+                t_query * query = list_remove(lista_ready, 0);
             pthread_mutex_unlock(&mutex_lista_ready);
 
             pasar_ready_a_running(query);
@@ -100,15 +109,15 @@ void* planificar_prioridades()
         else if(cant_procesos_ready > 0){
 
             pthread_mutex_lock(&mutex_lista_ready);
-            t_query* mejor_ready = list_get(lista_ready,0);
+                t_query* mejor_ready = list_get(lista_ready,0);
             pthread_mutex_unlock(&mutex_lista_ready);
 
             pthread_mutex_lock(&mutex_lista_running);
-            t_query* peor_running = list_get_minimum(lista_running, comparar_por_prioridad);
+                t_query* peor_running = list_get_minimum(lista_running, comparar_por_prioridad);
             pthread_mutex_unlock(&mutex_lista_running);
 
             if (mejor_ready != NULL && peor_running != NULL && 
-                mejor_ready->prioridad > peor_running->prioridad) {
+                mejor_ready->prioridad < peor_running->prioridad) {
 
                 desalojar_worker(peor_running);
             }
@@ -119,6 +128,25 @@ void* planificar_prioridades()
     return NULL;
 }
 
+void* aplicar_aging() {
+
+    int intervalo = config_master->tiempo_aging;
+
+    while (1) {
+        usleep(intervalo * 1000); // convertir a microsegundos
+
+        pthread_mutex_lock(&mutex_lista_ready);
+        for (int i = 0; i < list_size(lista_ready); i++) {
+            t_query* q = list_get(lista_ready, i);
+            if (q->prioridad > 0) {
+                q->prioridad--;
+                log_info(logger_master, "AGING aplicado a PID %d -> nueva prioridad %u", q->pid, q->prioridad);
+            }
+        }
+        pthread_mutex_unlock(&mutex_lista_ready);
+    }
+    return NULL;
+}
 
 void pasar_ready_a_running(t_query* query){
     pthread_mutex_lock(&mutex_lista_running);

@@ -109,15 +109,19 @@ void master_atender_worker(void *socket)
 		switch (cod_op)
 		{
 
-		case -1:
-			log_error(logger_master, "WORKER se desconecto. Terminando servidor.\n");
-			list_destroy_and_destroy_elements(paquete, free);
-			return;
-			break;
+			case RESPUESTA_DESALOJO:
 
-		default:
-			log_error(logger_master, "Operacion desconocida");
-			break;
+				break;
+
+			case -1:
+				log_error(logger_master, "WORKER se desconecto. Terminando servidor.\n");
+				list_destroy_and_destroy_elements(paquete, free);
+				return;
+				break;
+
+			default:
+				log_error(logger_master, "Operacion desconocida");
+				break;
 		}
 		list_destroy_and_destroy_elements(paquete, free);
 	}
