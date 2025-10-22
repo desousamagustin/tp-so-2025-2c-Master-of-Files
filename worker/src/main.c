@@ -7,7 +7,7 @@ int main(int argc, char* argv[]) {
     int socket_storage;
     int socket_master;
     int socket_master_interrupt;
-    uint32_t tamanio_pagina = 0;
+    uint32_t tamanio_pagina = 128;
 
     //if(argc < 3) {
         //log_error(logger_worker,"Parámetros insuficientes. Finalizando Worker...");
