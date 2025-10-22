@@ -6,6 +6,7 @@ int main(int argc, char* argv[]) {
     char* id_worker = "nro1"; //atoi(argv[2]); // ID del Worker
     int socket_storage;
     int socket_master;
+    int socket_master_interrupt;
     uint32_t tamanio_pagina = 0;
 
     //if(argc < 3) {
@@ -18,6 +19,7 @@ int main(int argc, char* argv[]) {
 
     socket_storage = conectar_con_storage(&tamanio_pagina,id_worker);
     socket_master = conectar_con_master(id_worker);
+    socket_master_interrupt = conectar_con_master_interrupt(id_worker); 
 
     init_worker(config,tamanio_pagina);
 
@@ -27,8 +29,12 @@ int main(int argc, char* argv[]) {
     pthread_t thread_master;
     pthread_create(&thread_master, NULL, atender_master, &socket_master);
 
+    pthread_t thread_interrupt;
+    pthread_create(&thread_interrupt, NULL, atender_interrupt, &socket_master_interrupt);
+
     pthread_join(thread_storage,NULL);
     pthread_join(thread_master,NULL);
+    pthread_join(thread_interrupt, NULL);
         
     return 0;
 }

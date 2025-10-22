@@ -30,6 +30,11 @@ void iniciar_conexiones(char *ip_master) {
                 pthread_create(&hilo_cliente, NULL, (void*)master_atender_worker, socket_nuevo);
                 pthread_detach(hilo_cliente);
                 break;
+            case HANDSHAKE_WORKER_INTERRUPT:
+                log_info(logger_master, "Se conectó WORKER_INTERRUPT");
+                pthread_create(&hilo_cliente, NULL, (void*)master_atender_worker_interrupt, socket_nuevo);
+                pthread_detach(hilo_cliente);
+                break;
             default:
                 //log_error(logger_master, "Cliente desconocido con handshake: %d", handshake);
                 close(socket_cliente);

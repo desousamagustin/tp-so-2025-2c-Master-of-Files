@@ -5,7 +5,6 @@
 #include<stdlib.h>
 #include "pthread.h"
 #include "../../utils/src/utils/util.h"
-#include "./query_interpreter.h"
 #include "./init_worker.h"
 
 extern t_log* logger_worker;
@@ -31,5 +30,5 @@ typedef struct {
 } t_query_en_ejecucion;
 
 void* atender_master(void*);
-
+void* atender_interrupt(void* socket_m);
 #endif
