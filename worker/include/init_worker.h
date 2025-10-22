@@ -7,6 +7,12 @@ extern t_log* logger_worker;
 extern t_config* config_worker;
 
 typedef struct {
+    uint32_t pid;
+    uint32_t libre;
+    uint32_t numero;
+}t_frame;
+
+typedef struct {
     uint32_t frame;
     uint32_t bit_validez;
 } t_pagina;
