@@ -56,6 +56,8 @@ bool init_tablas_paginas() {
 }
 
 bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
+    frames = list_create();
+
     uint32_t cant_frames;
     int i = 0;
 
@@ -71,7 +73,7 @@ bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
 		list_add(frames,frame);
 	}
 
-    if(i == (cant_frames -1)) return 1;
+    if(i == cant_frames) return 1;
     
     return 0;
 }
@@ -89,7 +91,7 @@ bool init_memoria_interna(uint32_t tam_pagina) {
     return 0;
 }
 
-void init_worker(uint32_t tam_pagina,char* config) {
+void init_worker(char* config,uint32_t tam_pagina) {
     bool instrucciones = init_instrucciones_queries();
     bool tablas_paginas = init_tablas_paginas();
     bool memoria_interna = init_memoria_interna(tam_pagina);

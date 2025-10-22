@@ -24,6 +24,6 @@ typedef struct {
 
 void inicializar_logger();
 void inicializar_config(char*);
-void init_worker(uint32_t tam_pagina,char* config);
+void init_worker(char* config,uint32_t tam_pagina);
 
 #endif
