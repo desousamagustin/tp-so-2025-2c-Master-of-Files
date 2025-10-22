@@ -4,6 +4,7 @@ t_log* logger_worker;
 t_config* config_worker;
 t_list* instrucciones_queries;
 t_list* tablas_paginas;
+t_list* frames;
 void* memoria_interna;
 pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;
@@ -40,13 +41,66 @@ void inicializar_logger() {
     return;
 }
 
-void init_worker(uint32_t tam_pagina,char* config) {
-    instrucciones_queries = list_create();
-    tablas_paginas = list_create();
-    memoria_interna = malloc(config_get_int_value(config_worker,"TAM_MEMORIA"));
+bool init_instrucciones_queries() {
+    if((instrucciones_queries = list_create()))
+        return 1;
+    
+    return 0;
+}
 
-    if(instrucciones_queries && tablas_paginas && memoria_interna)
+bool init_tablas_paginas() {
+    if((tablas_paginas = list_create()))
+        return 1;
+
+    return 0;
+}
+
+bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
+    uint32_t cant_frames;
+    int i = 0;
+
+    if(tam_pagina != 0) {
+        cant_frames = tam_memoria / tam_pagina;
+    }
+
+    for(i; i < cant_frames; i++) {
+		t_frame* frame = malloc(sizeof(t_frame));
+		frame->pid = -1;
+		frame->libre = 1;
+		frame->numero = i;
+		list_add(frames,frame);
+	}
+
+    if(i == (cant_frames -1)) return 1;
+    
+    return 0;
+}
+
+bool init_memoria_interna(uint32_t tam_pagina) {
+    uint32_t tam_memoria = config_get_int_value(config_worker,"TAM_MEMORIA");
+    memoria_interna = malloc(tam_memoria);
+    bool frames_creados = init_frames(tam_memoria,tam_pagina);
+
+    if((memoria_interna && frames_creados)) {
+        log_info(logger_worker,"Memoria interna reservada correctamente. Tamaño: %d - frames creados: %d",tam_memoria,list_size(frames));
+        return 1;
+    }
+
+    return 0;
+}
+
+void init_worker(uint32_t tam_pagina,char* config) {
+    bool instrucciones = init_instrucciones_queries();
+    bool tablas_paginas = init_tablas_paginas();
+    bool memoria_interna = init_memoria_interna(tam_pagina);
+
+    if(instrucciones && tablas_paginas && memoria_interna)
         log_info(logger_worker,"Estructuras creadas correctamente.");
+    
+    else {
+        log_error(logger_worker,"Error al inicializar alguna de las estructuras iniciales. Finalizando Worker...");
+        exit(EXIT_FAILURE);
+    }
     
     return;
 }
