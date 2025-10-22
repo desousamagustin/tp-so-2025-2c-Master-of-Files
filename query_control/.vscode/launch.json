@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["config/query_control.config","aa","1"],
+      "args": ["config/query_control.config","PRUEBA","1"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],
