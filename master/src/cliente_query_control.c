@@ -55,10 +55,10 @@ void master_atender_query_control(void *socket)
 			break;
 		case -1:
 			log_error(logger_master, "QUERY CONTROL se desconecto. Terminando servidor.\n");
+			manejar_desconexion_query_control(fd_query_control);
+			
 			list_destroy_and_destroy_elements(paquete, free);
 			return;
-			break;
-
 		default:
 			log_error(logger_master, "Operacion desconocida");
 			break;
@@ -66,3 +66,68 @@ void master_atender_query_control(void *socket)
 		list_destroy_and_destroy_elements(paquete, free);
 	}
 }
+
+void avisar_finalizacion_query(t_query* query){
+	t_paquete *paquete = crear_paquete(QUERY_FINALIZADA);
+    agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
+    enviar_paquete(paquete, query->query_control);
+    eliminar_paquete(paquete);
+}
+
+void avisar_error_query(t_query* query){
+	t_paquete *paquete = crear_paquete(QUERY_FINALIZADA_ERROR);
+    agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
+    enviar_paquete(paquete, query->query_control);
+    eliminar_paquete(paquete);
+}
+void enviar_mensaje_lectura(t_query* query){
+	t_paquete *paquete = crear_paquete(LECTURA_ARCHIVO);
+    agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
+    enviar_paquete(paquete, query->query_control);
+    eliminar_paquete(paquete);
+}
+
+
+void manejar_desconexion_query_control(int socket) {
+    t_query* query = buscar_query_por_socket_control(socket);
+    if (query == NULL) {
+        log_warning(logger_master, "No se encontró ninguna Query asociada al socket %d.", socket);
+        return;
+    }
+
+    switch (query->estado) {
+        case READY:
+            log_info(logger_master, "Query %u READY -> EXIT", query->pid);
+            pasar_ready_a_exit(query);
+            break;
+
+        case EXEC:
+            log_info(logger_master, "Query %u en EXEC -> solicitando desalojo al Worker", query->pid);
+            //enviar_interrupt_a_worker(query);
+            break;
+        case EXIT:
+            log_info(logger_master, "Query %u ya estaba en EXIT", query->pid);
+            break;
+        default:
+            log_warning(logger_master, "Query %u tiene un estado desconocido: %d", query->pid, query->estado);
+            break;
+    }
+}
+
+t_query* buscar_query_por_socket_control(int socket) {
+    pthread_mutex_lock(&mutex_lista_query);
+
+    t_query* query_encontrada = NULL;
+
+    for (int i = 0; i < list_size(lista_query); i++) {
+        t_query* query = list_get(lista_query, i);
+        if (query->query_control == socket) {
+            query_encontrada = query;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_lista_query);
+    return query_encontrada;
+}
+

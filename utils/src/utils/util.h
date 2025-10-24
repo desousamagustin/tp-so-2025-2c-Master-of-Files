@@ -33,6 +33,7 @@ typedef  enum
 //--------------QUERY CONTROL - MASTER ----------------
     LECTURA_ARCHIVO,
     QUERY_FINALIZADA,
+    QUERY_FINALIZADA_ERROR,
 
 // ----------- MASTER - WORKER --------------------
     ENVIO_QUERY,

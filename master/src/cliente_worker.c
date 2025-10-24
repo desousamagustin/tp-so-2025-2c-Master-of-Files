@@ -50,16 +50,6 @@ void* master_atender_worker_interrupt(void* socket) {
 
         switch (cod_op) {
 
-            case RESPUESTA_DESALOJO:
-                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_interrupt);
-
-                pthread_mutex_lock(&mutex_lista_workers);
-                worker_existente->estado= FREE;
-                pthread_mutex_unlock(&mutex_lista_workers);
-
-                sem_post(&sem_worker_libre);
-                break;
-
             case -1:
                 log_error(logger_master, "WORKER INTERRUPT se desconectó inesperadamente.");
                 list_destroy_and_destroy_elements(paquete, free);
@@ -123,8 +113,43 @@ void master_atender_worker(void *socket)
 
 		switch (cod_op)
 		{
+            case RESPUESTA_DESALOJO:
+                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+                uint32_t pid = *((uint32_t *)list_get(paquete, 0));
+                uint32_t pc = *((uint32_t *)list_get(paquete, 1));
+
+                pthread_mutex_lock(&mutex_lista_workers);
+                nuevo_worker->estado= FREE;
+                pthread_mutex_unlock(&mutex_lista_workers);
+
+                t_query* query = buscar_query(pid);
+                query->pc = pc;
+                pasar_running_a_ready(query);
+
+                sem_post(&sem_corto_plazo);
+                sem_post(&sem_worker_libre);
+                break;
+            case QUERY_FINALIZADA:
+
+                uint32_t pid_finalizado= *((uint32_t *)list_get(paquete, 0));
+                t_query* query_finalizado = buscar_query(pid_finalizado);
+                pasar_running_a_exit(query_finalizado);
+                avisar_finalizacion_query(query_finalizado);
+                log_info(logger_master, "QUERY FINALIZADA");
+            break;
+            case LECTURA_ARCHIVO:
+                //TODO: AGREGAR LOGICA DEL MENSAJE RECIBIDO Y A ENVIAR
+                uint32_t pid_lectura = *((uint32_t *)list_get(paquete, 0));
+                t_query* query_lectura = buscar_query(pid_lectura);
+                enviar_mensaje_lectura(query_lectura);
+                log_info(logger_master, "MENSAJE DE LECTURA ENVIADO A QUERY CONTROL");
+
+            break;
 			case -1:
 				log_error(logger_master, "WORKER se desconecto. Terminando servidor.\n");
+
+                manejar_desconexion_worker(nuevo_worker);
+
 				list_destroy_and_destroy_elements(paquete, free);
 				return;
 				break;
@@ -159,3 +184,36 @@ t_worker* buscar_worker_por_id(char* id_worker) {
 }
 
 
+void manejar_desconexion_worker(t_worker* worker_desconectado) {
+    pthread_mutex_lock(&mutex_lista_workers);
+    list_remove_element(lista_worker, worker_desconectado);
+    pthread_mutex_unlock(&mutex_lista_workers);
+
+    log_info(logger_master, "Worker %d eliminado de la lista de workers.", worker_desconectado->socket);
+
+    t_query* query_asociada = buscar_query_por_worker(worker_desconectado->socket);
+
+    if (query_asociada != NULL) {
+        pasar_running_a_exit(query_asociada);
+        avisar_error_query(query_asociada);
+        sem_post(&sem_corto_plazo);
+        sem_post(&sem_worker_libre);
+    }
+
+}
+
+t_query* buscar_query_por_worker(int socket_worker) {
+    pthread_mutex_lock(&mutex_lista_query);
+
+    t_query* encontrada = NULL;
+    for (int i = 0; i < list_size(lista_query); i++) {
+        t_query* q = list_get(lista_query, i);
+        if (q->worker == socket_worker) {
+            encontrada = q;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_lista_query);
+    return encontrada;
+}

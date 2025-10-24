@@ -48,3 +48,17 @@ t_query* crear_query(char* path_query,int socket, uint32_t prioridad) {
 
     return query;
 }
+
+t_query* buscar_query(uint32_t pid){
+    pthread_mutex_lock(&mutex_lista_query);
+    for (int i = 0; i < list_size(lista_query); i++) {
+        
+        t_query* query = list_get(lista_query, i);
+        if (pid == query->pid) {
+            pthread_mutex_unlock(&mutex_lista_query);
+            return query;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_query);
+    return NULL;
+}

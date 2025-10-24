@@ -14,14 +14,18 @@ void pasar_ready_a_running(t_query * query);
 t_worker* obtener_worker_disponible();
 void enviar_query_a_worker(t_query* query);
 void desalojar_worker(t_query* query);
+void pasar_running_a_exit(t_query* query);
+void pasar_running_a_ready(t_query* query);
+void pasar_ready_a_exit(t_query* query);
 bool comparar_por_prioridad(void* a, void* b);
 
 
 extern pthread_mutex_t mutex_lista_ready;
 extern pthread_mutex_t mutex_lista_running;
+extern pthread_mutex_t mutex_lista_exit;
 extern sem_t sem_corto_plazo;
 
 extern t_list* lista_ready;
 extern t_list* lista_running;
-
+extern t_list* lista_exit;
 #endif /* PLANIFICADOR_CORTO_PLAZO_H_ */

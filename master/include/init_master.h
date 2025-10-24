@@ -61,7 +61,7 @@ extern t_log *logger_master;
 
 void iniciar_modulo(char *ruta_config);
 void cargar_config_master(char *ruta_config);
-
+t_query* buscar_query(uint32_t pid);
 t_query* crear_query(char* path_query,int socket,uint32_t prioridad);
 
 #endif /* MASTER_H_ */

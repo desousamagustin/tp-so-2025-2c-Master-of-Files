@@ -68,6 +68,9 @@ void *atender_master(void *arg)
         case QUERY_FINALIZADA:
             log_info(logger_queryControl, "## Query Finalizada - <FINALIZACIÓN>");
             return;
+        case QUERY_FINALIZADA_ERROR:
+            log_info(logger_queryControl, "## Query Finalizada - <ERROR>");
+            return;
         case -1:
             log_info(logger_queryControl, "## Query Finalizada - <DESCONEXIÓN>");
             return;

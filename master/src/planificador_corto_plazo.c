@@ -3,10 +3,12 @@
 
 pthread_mutex_t mutex_lista_ready  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_running  = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_exit  = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_corto_plazo;
 
 t_list* lista_ready = NULL;
 t_list* lista_running = NULL;
+t_list* lista_exit = NULL;
 
 
 void iniciar_planificador(){
@@ -149,11 +151,47 @@ void* aplicar_aging() {
 }
 
 void pasar_ready_a_running(t_query* query){
+
+    pthread_mutex_lock(&mutex_lista_ready);
+		list_remove_element(lista_ready, query);
+	pthread_mutex_unlock(&mutex_lista_ready);
+
     pthread_mutex_lock(&mutex_lista_running);
 		list_add(lista_running , query);
 	pthread_mutex_unlock(&mutex_lista_running);
 }
 
+void pasar_running_a_exit(t_query* query){
+     pthread_mutex_lock(&mutex_lista_running);
+		list_remove_element(lista_running, query);
+	pthread_mutex_unlock(&mutex_lista_running);
+
+    pthread_mutex_lock(&mutex_lista_exit);
+		list_add(lista_exit , query);
+	pthread_mutex_unlock(&mutex_lista_exit);
+}
+
+void pasar_ready_a_exit(t_query* query){
+
+    pthread_mutex_lock(&mutex_lista_ready);
+		list_remove_element(lista_ready , query);
+	pthread_mutex_unlock(&mutex_lista_ready);
+
+    pthread_mutex_lock(&mutex_lista_exit);
+		list_add(lista_exit, query);
+	pthread_mutex_unlock(&mutex_lista_exit);
+}
+void pasar_running_a_ready(t_query* query){
+
+    pthread_mutex_lock(&mutex_lista_running);
+		list_remove_element(lista_running, query);
+	pthread_mutex_unlock(&mutex_lista_running);
+
+    pthread_mutex_lock(&mutex_lista_ready);
+		list_add(lista_ready , query);
+	pthread_mutex_unlock(&mutex_lista_ready);
+
+}
 void enviar_query_a_worker(t_query* query){
     t_worker* worker_libre = obtener_worker_disponible();
 
