@@ -6,5 +6,6 @@
 #include "../include/cliente_master.h"
 #include "../include/conexiones.h"
 #include "../include/init_worker.h"
+#include "./globals.h"
 
 #endif

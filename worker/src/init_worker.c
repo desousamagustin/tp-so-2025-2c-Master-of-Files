@@ -1,14 +1,5 @@
 #include "../include/init_worker.h"
 
-t_log* logger_worker;
-t_config* config_worker;
-t_list* instrucciones_queries;
-t_list* tablas_paginas;
-t_list* frames;
-void* memoria_interna;
-pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;
-
 void inicializar_config(char* nombre_config) {
     char* prefijo = "config/";
     int path_length = strlen(prefijo) + strlen(nombre_config) + 1;

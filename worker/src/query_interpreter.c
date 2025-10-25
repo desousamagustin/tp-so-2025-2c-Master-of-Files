@@ -1,7 +1,5 @@
 #include "../include/query_interpreter.h"
 
-#define LONGITUD_MAX_LINEA 256
-
 t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
     t_solicitud_query* solicitud_query = malloc(sizeof(t_solicitud_query));
 

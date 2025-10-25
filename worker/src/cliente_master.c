@@ -1,9 +1,6 @@
 #include "../include/cliente_master.h"
 #include "../include/query_interpreter.h"
 
-bool desalojar_query = 0;
-pthread_mutex_t mutex_desalojar_query = PTHREAD_MUTEX_INITIALIZER;
-
 void* atender_master(void* socket_m) {
     int socket_master = *(int *)socket_m;
     // free(socket_m);
