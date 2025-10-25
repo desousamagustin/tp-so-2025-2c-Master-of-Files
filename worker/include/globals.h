@@ -1,0 +1,62 @@
+#ifndef GLOBALS_H
+#define GLOBALS_H
+
+#include <utils/util.h>
+#include <utils/conexion.h>
+
+// CONSTANTES
+#define LONGITUD_MAX_LINEA 256
+
+// ESTRUCTURAS
+typedef struct {
+    uint32_t pid;
+    uint32_t pc;
+    char* query;
+}t_solicitud_query;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t nro_instruccion;
+    uint32_t codigo_instruccion;
+    uint32_t tam_par_uno;
+    uint32_t tam_par_dos;
+    uint32_t tam_par_tres;
+    char* parametro[3];
+}t_instruccion;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t pc;
+} t_query_en_ejecucion;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t libre;
+    uint32_t numero;
+}t_frame;
+
+typedef struct {
+    uint32_t frame;
+    uint32_t bit_validez;
+} t_pagina;
+
+typedef struct {
+    uint32_t pid;
+    t_list* paginas;
+} t_tabla_paginas;
+
+// VARIABLES GLOBALES
+extern t_log* logger_worker;
+extern t_config* config_worker;
+extern t_list* instrucciones_queries;
+extern t_list* tablas_paginas;
+extern t_list* frames;
+extern void* memoria_interna;
+extern bool desalojar_query;
+
+// SEMÁFOROS
+extern pthread_mutex_t mutex_instrucciones;
+extern pthread_mutex_t mutex_tablas_paginas;
+extern pthread_mutex_t mutex_desalojar_query;
+
+#endif
