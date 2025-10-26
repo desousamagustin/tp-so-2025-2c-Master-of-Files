@@ -7,5 +7,6 @@
 #include "../include/conexiones.h"
 #include "../include/init_worker.h"
 #include "./globals.h"
+#include "../include/query_interpreter.h"
 
 #endif

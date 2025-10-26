@@ -1,5 +1,16 @@
 #include "../include/query_interpreter.h"
 
+void* ciclo_de_ejecucion(){
+
+    // Espero a que llegue una query
+    sem_wait(&ejecutar_query);
+
+    while(!desalojar_query){
+        //Ejecución de query
+    }
+}
+
+
 t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
     t_solicitud_query* solicitud_query = malloc(sizeof(t_solicitud_query));
 
@@ -95,7 +106,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     return;
 }
 
-// --- Implementación de cada instrucción ---
+// Implementación de cada instrucción
 
 void ejecutar_create(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_CREATE);

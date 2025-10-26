@@ -3,6 +3,8 @@
 
 #include <utils/util.h>
 #include <utils/conexion.h>
+#include "semaphore.h"
+
 
 // CONSTANTES
 #define LONGITUD_MAX_LINEA 256
@@ -55,6 +57,7 @@ extern void* memoria_interna;
 extern bool desalojar_query;
 
 // SEMÁFOROS
+extern sem_t ejecutar_query;
 extern pthread_mutex_t mutex_instrucciones;
 extern pthread_mutex_t mutex_tablas_paginas;
 extern pthread_mutex_t mutex_desalojar_query;

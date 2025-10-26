@@ -13,7 +13,6 @@
 void iniciar_conexiones(char*);
 op_code realizar_handshake(int, uint32_t, char*);
 void finalizar_conexiones();
-int conectar_con_master_interrupt(char* id_worker);
 int conectar_con_master(char* id_worker);
 
 #endif

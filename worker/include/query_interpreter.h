@@ -5,7 +5,7 @@
 #include "../include/init_worker.h"
 #include "./globals.h"
 
-void* atender_master(void*);
+void* ciclo_de_ejecucion();
 t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete);
 
 #endif

@@ -10,6 +10,7 @@ t_list* frames;
 void* memoria_interna;
 
 // SEMÁFOROS
+sem_t ejecutar_query;
 pthread_mutex_t mutex_desalojar_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;

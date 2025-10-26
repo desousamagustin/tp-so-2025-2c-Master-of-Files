@@ -82,10 +82,15 @@ bool init_memoria_interna(uint32_t tam_pagina) {
     return 0;
 }
 
+void iniciar_semaforos(){
+    sem_init(&ejecutar_query, 0, 0);
+}
+
 void init_worker(char* config,uint32_t tam_pagina) {
     bool instrucciones = init_instrucciones_queries();
     bool tablas_paginas = init_tablas_paginas();
     bool memoria_interna = init_memoria_interna(tam_pagina);
+    iniciar_semaforos();
 
     if(instrucciones && tablas_paginas && memoria_interna)
         log_info(logger_worker,"Estructuras creadas correctamente.");

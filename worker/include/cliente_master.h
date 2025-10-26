@@ -9,6 +9,5 @@
 #include "./globals.h"
 
 void* atender_master(void*);
-void* atender_interrupt(void* socket_m);
 
 #endif
