@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
         cerrar_programa();
         return EXIT_FAILURE;
     }
+    
     log_info(logger_queryControl, "## Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",
              config_get_string_value(config_queryControl, "IP_MASTER"),
              config_get_string_value(config_queryControl, "PUERTO_MASTER"));

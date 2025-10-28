@@ -81,8 +81,6 @@ void avisar_error_query(t_query* query){
     eliminar_paquete(paquete);
 }
 
-
-
 void manejar_desconexion_query_control(int socket) {
     t_query* query = buscar_query_por_socket_control(socket);
     if (query == NULL) {
@@ -98,7 +96,7 @@ void manejar_desconexion_query_control(int socket) {
 
         case EXEC:
             log_info(logger_master, "Query %u en EXEC -> solicitando desalojo al Worker", query->pid);
-            //enviar_interrupt_a_worker(query);
+            desalojar_worker(query,DESALOJAR_QUERY_ERROR);
             break;
         case EXIT:
             log_info(logger_master, "Query %u ya estaba en EXIT", query->pid);
@@ -124,5 +122,21 @@ t_query* buscar_query_por_socket_control(int socket) {
 
     pthread_mutex_unlock(&mutex_lista_query);
     return query_encontrada;
+}
+
+
+void reenviar_lectura_a_query_control(t_query *query,char* id_worker, char *file, char *tag, char *contenido) {
+    t_paquete *paquete = crear_paquete(LECTURA_ARCHIVO);
+
+    agregar_a_paquete(paquete, file, strlen(file) + 1);
+    agregar_a_paquete(paquete, tag, strlen(tag) + 1);
+    agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
+
+    log_info(logger_master,
+             "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
+             query->pid, id_worker);
+
+    enviar_paquete(paquete, query->query_control);
+    eliminar_paquete(paquete);
 }
 

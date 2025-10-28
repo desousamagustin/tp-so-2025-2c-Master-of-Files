@@ -121,7 +121,7 @@ void* planificar_prioridades()
             if (mejor_ready != NULL && peor_running != NULL && 
                 mejor_ready->prioridad < peor_running->prioridad) {
 
-                desalojar_worker(peor_running);
+                desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
             }
             
         }
@@ -192,53 +192,9 @@ void pasar_running_a_ready(t_query* query){
 	pthread_mutex_unlock(&mutex_lista_ready);
 
 }
-void enviar_query_a_worker(t_query* query){
-    t_worker* worker_libre = obtener_worker_disponible();
-
-    if(worker_libre !=NULL){
-
-	    log_info(logger_master, "Enviando Query");
-
-        t_paquete *paquete = crear_paquete(ENVIO_QUERY);
-        agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
-        agregar_a_paquete(paquete, &(query->pc), sizeof(uint32_t));
-        agregar_a_paquete(paquete, query->path_query, strlen(query->path_query) + 1);
-        query->worker=worker_libre->socket;
-        enviar_paquete(paquete, worker_libre->socket);
-        eliminar_paquete(paquete);
-    }
-}
-t_worker* obtener_worker_disponible(){
-    pthread_mutex_lock(&mutex_lista_workers);
-    for(int i=0;i<list_size(lista_worker);i++ ){
-        t_worker* worker_libre = list_get(lista_worker,i);
-        if(worker_libre->estado == FREE){
-            worker_libre->estado = EXECUTE;
-            pthread_mutex_unlock(&mutex_lista_workers);
-            return worker_libre;
-        }
-    }
-    pthread_mutex_unlock(&mutex_lista_workers);
-    return NULL;
-}
 
 bool comparar_por_prioridad(void* a, void* b) {
     t_query* q1 = (t_query*) a;
     t_query* q2 = (t_query*) b;
     return q1->prioridad < q2->prioridad;
-}
-
-
-void desalojar_worker(t_query* query){
-    int socket_worker_a_desalojar = query->worker;
-
-    if(socket_worker_a_desalojar > 0){
-
-	    log_info(logger_master, "Pedido de desalojo");
-
-        t_paquete *paquete = crear_paquete(DESALOJAR_QUERY);
-        agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
-        enviar_paquete(paquete, socket_worker_a_desalojar);
-        eliminar_paquete(paquete);
-    }
 }

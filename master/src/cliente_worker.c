@@ -113,30 +113,6 @@ void master_atender_worker(void *socket)
 
 		switch (cod_op)
 		{
-            case RESPUESTA_DESALOJO:
-                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
-                uint32_t pid = *((uint32_t *)list_get(paquete, 0));
-                uint32_t pc = *((uint32_t *)list_get(paquete, 1));
-
-                pthread_mutex_lock(&mutex_lista_workers);
-                nuevo_worker->estado= FREE;
-                pthread_mutex_unlock(&mutex_lista_workers);
-
-                t_query* query = buscar_query(pid);
-                query->pc = pc;
-                pasar_running_a_ready(query);
-
-                sem_post(&sem_corto_plazo);
-                sem_post(&sem_worker_libre);
-                break;
-            case QUERY_FINALIZADA:
-
-                uint32_t pid_finalizado= *((uint32_t *)list_get(paquete, 0));
-                t_query* query_finalizado = buscar_query(pid_finalizado);
-                pasar_running_a_exit(query_finalizado);
-                avisar_finalizacion_query(query_finalizado);
-                log_info(logger_master, "QUERY FINALIZADA");
-            break;
             case LECTURA_ARCHIVO:
                 uint32_t pid_lectura = *((uint32_t *)list_get(paquete, 0));
                 char* file = (char*)list_get(paquete, 1);
@@ -148,17 +124,31 @@ void master_atender_worker(void *socket)
                 reenviar_lectura_a_query_control(query_lectura,id_worker,file,tag,contenido);
 
                 log_info(logger_master, "MENSAJE DE LECTURA ENVIADO A QUERY CONTROL");
+                break;
+            case RESPUESTA_DESALOJO_PRIORIDAD:
+                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+                manejar_desalojo(paquete, nuevo_worker);
+                break;
+            case RESPUESTA_DESALOJO_ERROR:
+                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+                manejar_desalojo(paquete, nuevo_worker);
+                break;
+            case QUERY_FINALIZADA:
 
-            break;
+                uint32_t pid_finalizado= *((uint32_t *)list_get(paquete, 0));
+                t_query* query_finalizado = buscar_query(pid_finalizado);
+                pasar_running_a_exit(query_finalizado);
+                avisar_finalizacion_query(query_finalizado);
+
+                log_info(logger_master, "QUERY FINALIZADA");
+                break;
 			case -1:
 				log_error(logger_master, "WORKER se desconecto. Terminando servidor.\n");
 
                 manejar_desconexion_worker(nuevo_worker);
 
 				list_destroy_and_destroy_elements(paquete, free);
-				return;
-				break;
-
+			    return;
 			default:
 				log_error(logger_master, "Operacion desconocida");
 				break;
@@ -178,16 +168,21 @@ t_worker* crear_estructura_worker(int* conexion_worker,char* id_worker){
     return nuevo_worker;
 }
 
-t_worker* buscar_worker_por_id(char* id_worker) {
-    for (int i = 0; i < list_size(lista_worker); i++) {
-        t_worker* worker = list_get(lista_worker, i);
-        if (strcmp(worker->id_worker, id_worker) == 0) {
-            return worker;
-        }
-    }
-    return NULL;
-}
+void manejar_desalojo(t_list *paquete, t_worker* worker){
+    uint32_t pid = *((uint32_t *)list_get(paquete, 0));
+    uint32_t pc = *((uint32_t *)list_get(paquete, 1));
 
+    pthread_mutex_lock(&mutex_lista_workers);
+    worker->estado= FREE;
+    pthread_mutex_unlock(&mutex_lista_workers);
+
+    t_query* query = buscar_query(pid);
+    query->pc = pc;
+    pasar_running_a_ready(query);
+
+    sem_post(&sem_corto_plazo);
+    sem_post(&sem_worker_libre);
+}
 
 void manejar_desconexion_worker(t_worker* worker_desconectado) {
     pthread_mutex_lock(&mutex_lista_workers);
@@ -207,6 +202,47 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
 
 }
 
+void enviar_query_a_worker(t_query* query){
+    t_worker* worker_libre = obtener_worker_disponible();
+
+    if(worker_libre !=NULL){
+
+	    log_info(logger_master, "Enviando Query");
+
+        t_paquete *paquete = crear_paquete(ENVIO_QUERY);
+        agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
+        agregar_a_paquete(paquete, &(query->pc), sizeof(uint32_t));
+        agregar_a_paquete(paquete, query->path_query, strlen(query->path_query) + 1);
+        query->worker=worker_libre->socket;
+        enviar_paquete(paquete, worker_libre->socket);
+        eliminar_paquete(paquete);
+    }
+}
+
+void desalojar_worker(t_query* query, op_code motivo){
+    int socket_worker_a_desalojar = query->worker;
+
+    if(socket_worker_a_desalojar > 0){
+
+	    log_info(logger_master, "Pedido de desalojo");
+
+        t_paquete *paquete = crear_paquete(motivo);
+        agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
+        enviar_paquete(paquete, socket_worker_a_desalojar);
+        eliminar_paquete(paquete);
+    }
+}
+
+t_worker* buscar_worker_por_id(char* id_worker) {
+    for (int i = 0; i < list_size(lista_worker); i++) {
+        t_worker* worker = list_get(lista_worker, i);
+        if (strcmp(worker->id_worker, id_worker) == 0) {
+            return worker;
+        }
+    }
+    return NULL;
+}
+
 t_query* buscar_query_por_worker(int socket_worker) {
     pthread_mutex_lock(&mutex_lista_query);
 
@@ -223,19 +259,16 @@ t_query* buscar_query_por_worker(int socket_worker) {
     return encontrada;
 }
 
-void reenviar_lectura_a_query_control(t_query *query,char* id_worker, char *file, char *tag, char *contenido) {
-    t_paquete *paquete = crear_paquete(LECTURA_ARCHIVO);
-
-    agregar_a_paquete(paquete, file, strlen(file) + 1);
-    agregar_a_paquete(paquete, tag, strlen(tag) + 1);
-    agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
-    
-
-    log_info(logger_master,
-             "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
-             query->pid, id_worker);
-
-    enviar_paquete(paquete, query->query_control);
-    eliminar_paquete(paquete);
+t_worker* obtener_worker_disponible(){
+    pthread_mutex_lock(&mutex_lista_workers);
+    for(int i=0;i<list_size(lista_worker);i++ ){
+        t_worker* worker_libre = list_get(lista_worker,i);
+        if(worker_libre->estado == FREE){
+            worker_libre->estado = EXECUTE;
+            pthread_mutex_unlock(&mutex_lista_workers);
+            return worker_libre;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_workers);
+    return NULL;
 }
-

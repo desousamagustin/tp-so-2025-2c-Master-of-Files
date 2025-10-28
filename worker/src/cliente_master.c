@@ -38,7 +38,7 @@ void* atender_master(void* socket_m) {
                 if(pc_resultado == -1) // Si devuelve (-1), quiere decir que termino de ejecutar y ahi termina el case. Si devuelve otro numero, quiere decir que la query fue desalojada y hace falltrought para desalojar
                     break;
                 
-            case DESALOJAR_QUERY:
+            case DESALOJAR_QUERY_PRIORIDAD:
                 //t_paquete* paquete = crear_paquete(DESALOJO); // master se bloquea hasta recibir el mensaje o espera el op code para volver a iterar?
                 //agregar_a_paquete(paquete,pc_resultado,sizeof(uint32_t));
                 //enviar_paquete(paquete,socket_master);
@@ -62,7 +62,7 @@ void* atender_interrupt(void* socket_m) {
         }
 
         switch (cod_op) {
-            case DESALOJAR_QUERY:    
+            case DESALOJAR_QUERY_PRIORIDAD:    
                 // Liberar instrucciones de la query
                 // Devolver pc
                 //break;
