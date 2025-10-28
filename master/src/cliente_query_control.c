@@ -80,12 +80,7 @@ void avisar_error_query(t_query* query){
     enviar_paquete(paquete, query->query_control);
     eliminar_paquete(paquete);
 }
-void enviar_mensaje_lectura(t_query* query){
-	t_paquete *paquete = crear_paquete(LECTURA_ARCHIVO);
-    agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
-    enviar_paquete(paquete, query->query_control);
-    eliminar_paquete(paquete);
-}
+
 
 
 void manejar_desconexion_query_control(int socket) {

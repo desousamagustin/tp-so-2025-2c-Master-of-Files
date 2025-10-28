@@ -138,10 +138,15 @@ void master_atender_worker(void *socket)
                 log_info(logger_master, "QUERY FINALIZADA");
             break;
             case LECTURA_ARCHIVO:
-                //TODO: AGREGAR LOGICA DEL MENSAJE RECIBIDO Y A ENVIAR
                 uint32_t pid_lectura = *((uint32_t *)list_get(paquete, 0));
+                char* file = (char*)list_get(paquete, 1);
+                char* tag = (char*)list_get(paquete, 2);
+                char* contenido = (char*)list_get(paquete, 3);
+
                 t_query* query_lectura = buscar_query(pid_lectura);
-                enviar_mensaje_lectura(query_lectura);
+
+                reenviar_lectura_a_query_control(query_lectura,id_worker,file,tag,contenido);
+
                 log_info(logger_master, "MENSAJE DE LECTURA ENVIADO A QUERY CONTROL");
 
             break;
@@ -217,3 +222,20 @@ t_query* buscar_query_por_worker(int socket_worker) {
     pthread_mutex_unlock(&mutex_lista_query);
     return encontrada;
 }
+
+void reenviar_lectura_a_query_control(t_query *query,char* id_worker, char *file, char *tag, char *contenido) {
+    t_paquete *paquete = crear_paquete(LECTURA_ARCHIVO);
+
+    agregar_a_paquete(paquete, file, strlen(file) + 1);
+    agregar_a_paquete(paquete, tag, strlen(tag) + 1);
+    agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
+    
+
+    log_info(logger_master,
+             "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
+             query->pid, id_worker);
+
+    enviar_paquete(paquete, query->query_control);
+    eliminar_paquete(paquete);
+}
+
