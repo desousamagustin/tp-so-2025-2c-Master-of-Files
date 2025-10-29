@@ -38,9 +38,17 @@ void master_atender_query_control(void *socket)
 		case HANDSHAKE_QUERY_CONTROL:
 			char *path_query = ((char*)list_get(paquete, 0));
 			uint32_t prioridad = *((uint32_t*)list_get(paquete, 1));
-			log_info(logger_master, "Se recibió path_query: %s con prioridad: %d", path_query, prioridad);
+            
 
 			t_query * query = crear_query(path_query,fd_query_control,prioridad);
+
+            pthread_mutex_lock(&mutex_lista_running);
+            int cantidad_workers_ejecutando = list_size(lista_running);
+            pthread_mutex_unlock(&mutex_lista_running);
+
+            log_info(logger_master,
+            "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%u> - Id asignado: <%u>. Nivel multiprocesamiento <%d>",
+            path_query, prioridad, query->pid, cantidad_workers_ejecutando); 
 
 			pthread_mutex_lock(&mutex_lista_query);
 			list_add(lista_query, query);
@@ -87,6 +95,17 @@ void manejar_desconexion_query_control(int socket) {
         log_warning(logger_master, "No se encontró ninguna Query asociada al socket %d.", socket);
         return;
     }
+
+    pthread_mutex_lock(&mutex_lista_running);
+    int cantidad_workers_ejecutando = list_size(lista_running);
+    pthread_mutex_unlock(&mutex_lista_running);
+
+    if(query->estado == "EXEC"){
+        cantidad_workers_ejecutando--;
+    }
+    log_info(logger_master,
+        "## Se desconecta un Query Control. Se finaliza la Query <%u> con prioridad <%u>. Nivel multiprocesamiento <%d>",
+        query->pid, query->prioridad, cantidad_workers_ejecutando);
 
     switch (query->estado) {
         case READY:

@@ -141,8 +141,14 @@ void* aplicar_aging() {
         for (int i = 0; i < list_size(lista_ready); i++) {
             t_query* q = list_get(lista_ready, i);
             if (q->prioridad > 0) {
+                int prioridad_anterior = q->prioridad;
                 q->prioridad--;
-                log_info(logger_master, "AGING aplicado a PID %d -> nueva prioridad %u", q->pid, q->prioridad);
+
+                log_info(logger_master,
+                "## <%u> Cambio de prioridad: <%u> - <%u>",
+                q->pid,
+                prioridad_anterior,
+                q->prioridad);
             }
         }
         pthread_mutex_unlock(&mutex_lista_ready);
