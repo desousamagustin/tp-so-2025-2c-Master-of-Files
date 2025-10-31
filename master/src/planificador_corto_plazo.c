@@ -16,6 +16,7 @@ void iniciar_planificador(){
     sem_init(&sem_corto_plazo, 0, 0);
     lista_ready  = list_create();
     lista_running  = list_create();
+    lista_exit  = list_create();
  
     if (strcmp(config_master->algoritmo_planificacion, "FIFO") == 0)
     {

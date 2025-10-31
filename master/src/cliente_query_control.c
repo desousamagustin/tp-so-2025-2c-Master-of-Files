@@ -24,6 +24,12 @@ void master_atender_query_control(void *socket)
 		// Se queda esperando a que query control le envie algo
 		int cod_op = recibir_operacion(fd_query_control);
 
+         if (cod_op == -1) {
+            log_error(logger_master, "QUERY CONTROL se desconectó. Terminando servidor.\n");
+            manejar_desconexion_query_control(fd_query_control);
+            break; // salimos del while
+        }
+
 		t_list *paquete = recibir_paquete(fd_query_control);
 
 		if (!paquete)
@@ -61,12 +67,6 @@ void master_atender_query_control(void *socket)
 			sem_post(&sem_corto_plazo);
 
 			break;
-		case -1:
-			log_error(logger_master, "QUERY CONTROL se desconecto. Terminando servidor.\n");
-			manejar_desconexion_query_control(fd_query_control);
-			
-			list_destroy_and_destroy_elements(paquete, free);
-			return;
 		default:
 			log_error(logger_master, "Operacion desconocida");
 			break;
