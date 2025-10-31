@@ -47,7 +47,9 @@ typedef  enum
     OP_WRITE    = 14,
     OP_READ     = 15,
     OP_DELETE   = 16,
-    OP_FLUSH    = 17
+    OP_FLUSH    = 17,
+    OP_END,
+    OP_UNKNOWN
 
 } op_code; 
 
