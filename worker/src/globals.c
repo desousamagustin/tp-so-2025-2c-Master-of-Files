@@ -1,6 +1,8 @@
 #include "../include/globals.h"
 
 // VARIABLES
+int socket_storage;
+int socket_master;
 bool desalojar_query = 0;
 t_log* logger_worker;
 t_config* config_worker;

@@ -4,8 +4,7 @@ int main(int argc, char* argv[]) {
     char* config = "config_prueba.config"; //argv[1]; // Config del Worker
     
     char* id_worker = "nro1"; //atoi(argv[2]); // ID del Worker
-    int socket_storage;
-    int socket_master;
+
     uint32_t tamanio_pagina = 128;
 
     //if(argc < 3) {
