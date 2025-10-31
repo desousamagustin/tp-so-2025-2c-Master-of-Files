@@ -4,7 +4,10 @@
 #include <utils/util.h>
 #include <utils/conexion.h>
 #include "semaphore.h"
-
+#include <string.h> 
+#include <stdlib.h> 
+#include <stdio.h>  
+#include <stdint.h>
 
 // CONSTANTES
 #define LONGITUD_MAX_LINEA 256
@@ -13,16 +16,13 @@
 typedef struct {
     uint32_t pid;
     uint32_t pc;
-    char* query;
+    char* file;
 }t_solicitud_query;
 
 typedef struct {
     uint32_t pid;
     uint32_t nro_instruccion;
-    uint32_t codigo_instruccion;
-    uint32_t tam_par_uno;
-    uint32_t tam_par_dos;
-    uint32_t tam_par_tres;
+    op_code codigo_instruccion;
     char* parametro[3];
 }t_instruccion;
 

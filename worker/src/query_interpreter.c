@@ -2,11 +2,18 @@
 
 void* ciclo_de_ejecucion(){
 
-    // Espero a que llegue una query
-    sem_wait(&ejecutar_query);
+    while(1){
+        // Espero a que llegue una query
+        sem_wait(&ejecutar_query);
 
-    while(!desalojar_query){
-        //Ejecución de query
+        while(!desalojar_query){
+            // Ejecuto próxima instrucción de la lista
+            t_instruccion* proxima_instruccion = list_get(instrucciones_queries, 0);
+            ejecutar_instruccion(proxima_instruccion);
+
+
+
+        }
     }
 }
 
@@ -16,7 +23,7 @@ t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
 
     solicitud_query->pid = *((uint32_t *)list_get(paquete, 0));
     solicitud_query->pc = *((uint32_t *)list_get(paquete, 1));
- 	solicitud_query->query = strdup((char*) list_get(paquete, 2));
+ 	solicitud_query->file = strdup((char*) list_get(paquete, 2));
 
     return solicitud_query;
 }
@@ -35,7 +42,7 @@ void crear_tabla_paginas(t_solicitud_query* query) {
 
 void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     char *base_path = "src/queries/";
-    char *nombre_archivo = solicitud_query->query;
+    char *nombre_archivo = solicitud_query->file;
     char ruta_completa[512];
     snprintf(ruta_completa, sizeof(ruta_completa), "%s%s", base_path, nombre_archivo);
 
@@ -63,48 +70,112 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         // Creo un nodo instruccion por cada instruccion leida del archivo
         t_instruccion *instruccion = malloc(sizeof(t_instruccion));
 
+        // Inicializo la instrucción
         instruccion->pid = solicitud_query->pid;
         instruccion->nro_instruccion = index;
+        instruccion->codigo_instruccion = OP_UNKNOWN;
+        instruccion->parametro[0] = NULL;
+        instruccion->parametro[1] = NULL;
+        instruccion->parametro[2] = NULL;
 
         // Elimino el salto de línea al final, si existe
         line[strcspn(line, "\n")] = '\0';
 
         // Divido la línea en tokens usando espacios como delimitadores
         char *token = strtok(line, " ");
-        op_code cod_instr;// = obtener_codigo_instruccion(token); // creo que no va. analizar
-
-        instruccion->codigo_instruccion = cod_instr; // creo que no va. analizar
-
-        token = strtok(NULL, " ");
-        int i = 0; // Para recorrer el vector de parametros de la instrucción
-
-        while (token && i < 3) {
-            instruccion->parametro[i] = malloc(strlen(token) + 1);
-
-            strcpy(instruccion->parametro[i], token);
-
-            i++;
-            token = strtok(NULL, " ");
+        if (token == NULL) { // Línea vacía
+            free(instruccion);
+            continue;
         }
 
-        for (i; i < 3; i++)
-            instruccion->parametro[i] = NULL;
-        
-        pthread_mutex_lock(&mutex_instrucciones);
-        list_add(instrucciones_queries, instruccion);
-        pthread_mutex_unlock(&mutex_instrucciones);
-        //loggear_instruccion(instruccion);
+        // Obtengo el código de instrucción
+        op_code cod_instr = obtener_codigo_instruccion(token);
+        instruccion->codigo_instruccion = cod_instr;
 
-        index++;
+        char* param;
+
+        // Asignación de parámetros segun op code
+        switch (cod_instr) {
+            // 1 PARÁMETRO
+            case OP_CREATE:
+            case OP_COMMIT:
+            case OP_FLUSH:
+            case OP_DELETE:
+                // Formato: <NOMBRE_FILE>:<TAG>
+                param = strtok(NULL, " ");
+                if (param) instruccion->parametro[0] = strdup(param);
+                break;
+
+            // 2 PARÁMETROS
+            case OP_TRUNCATE:
+                // Formato: <NOMBRE_FILE>:<TAG> <TAMAÑO>
+            case OP_TAG:
+                // Formato: <FILE_ORIGEN>:<TAG_ORIGEN> <FILE_DESTINO>:<TAG_DESTINO>
+                param = strtok(NULL, " ");
+                if (param) instruccion->parametro[0] = strdup(param);
+                
+                param = strtok(NULL, " ");
+                if (param) instruccion->parametro[1] = strdup(param);
+                break;
+
+            // 3 PARÁMETROS
+            case OP_WRITE:
+                // Formato: <NOMBRE_FILE>:<TAG> <DIRECCIÓN BASE> <CONTENIDO>
+            case OP_READ:
+                // Formato: <NOMBRE_FILE>:<TAG> <DIRECCIÓN BASE> <TAMAÑO>
+                param = strtok(NULL, " ");
+                if (param) instruccion->parametro[0] = strdup(param);
+
+                param = strtok(NULL, " ");
+                if (param) instruccion->parametro[1] = strdup(param);
+
+                param = strtok(NULL, " ");
+                if (param) instruccion->parametro[2] = strdup(param);
+                break;
+            case OP_END:
+                // Sin parámetros
+                break;
+
+            case OP_UNKNOWN:
+            default:
+                log_error(logger_worker, "Instruccion desconocida en linea %d: %s", index, line);
+                free(instruccion); // Descarto la instrucción desconocida
+                continue; 
+        }
+
+        // Si la instrucción es válida se agrega a la lista de instrucción
+        if (instruccion->codigo_instruccion != OP_UNKNOWN) {
+            pthread_mutex_lock(&mutex_instrucciones);
+            list_add(instrucciones_queries, instruccion);
+            pthread_mutex_unlock(&mutex_instrucciones);
+            index++;
+        }
     }
 
-    log_info(logger_worker,"Instrucciones leidas correctamente.");
+    log_info(logger_worker, "Instrucciones leidas correctamente del archivo: %s", nombre_archivo);
 
     free(path);
     fclose(file);
 
     return;
 }
+
+void ejecutar_instruccion(t_instruccion* instruccion){
+
+}
+
+op_code obtener_codigo_instruccion(const char* str) {
+    if (strcmp(str, "CREATE") == 0) return OP_CREATE;
+    if (strcmp(str, "TRUNCATE") == 0) return OP_TRUNCATE;
+    if (strcmp(str, "WRITE") == 0) return OP_WRITE;
+    if (strcmp(str, "READ") == 0) return OP_READ;
+    if (strcmp(str, "TAG") == 0) return OP_TAG;
+    if (strcmp(str, "COMMIT") == 0) return OP_COMMIT;
+    if (strcmp(str, "FLUSH") == 0) return OP_FLUSH;
+    if (strcmp(str, "DELETE") == 0) return OP_DELETE;
+    if (strcmp(str, "END") == 0) return OP_END;
+}
+
 
 // Implementación de cada instrucción
 
