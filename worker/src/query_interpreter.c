@@ -5,6 +5,8 @@ void* ciclo_de_ejecucion(){
     while(1){
         // Espero a que llegue una query
         sem_wait(&ejecutar_query);
+        uint32_t pid = query_en_ejecucion->pid;
+        uint32_t pc = query_en_ejecucion->pc;
         
         // Reseteo variables
         resetear_variables();
@@ -16,7 +18,7 @@ void* ciclo_de_ejecucion(){
             t_instruccion* proxima_instruccion = list_get(instrucciones_queries, 0);
             pthread_mutex_unlock(&mutex_instrucciones);
 
-            ejecutar_instruccion(proxima_instruccion);
+            ejecutar_instruccion(proxima_instruccion, pid, pc);
 
             // Aumento PC
             pthread_mutex_lock(&mutex_query_en_ejecucion);
@@ -24,15 +26,10 @@ void* ciclo_de_ejecucion(){
             pthread_mutex_unlock(&mutex_query_en_ejecucion);
         }
 
-        // Check si hay desalojo o si la query hizo exit. 
-        pthread_mutex_lock(&mutex_exit_query);
-        if (exit_query) terminar_query();
-        pthread_mutex_unlock(&mutex_exit_query);
-
+        // Check si hay desalojo sin que haya sido exit la última inst que ejecutó. 
         pthread_mutex_lock(&mutex_desalojo_query);
-        if (desalojo_query && !exit_query) desalojar_query();
+        if (desalojo_query && !exit_query) desalojar_query(pid, pc);
         pthread_mutex_unlock(&mutex_desalojo_query);
-
     }
 }
 
@@ -90,7 +87,6 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         t_instruccion *instruccion = malloc(sizeof(t_instruccion));
 
         // Inicializo la instrucción
-        instruccion->pid = solicitud_query->pid;
         instruccion->nro_instruccion = index;
         instruccion->codigo_instruccion = OP_UNKNOWN;
         instruccion->parametro[0] = NULL;
@@ -179,35 +175,35 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     return;
 }
 
-void ejecutar_instruccion(t_instruccion* instruccion){
+void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
     switch (instruccion->codigo_instruccion)
     {
     case OP_CREATE:
-        ejecutar_create();
+        ejecutar_create(instruccion);
         break;
     case OP_TRUNCATE:
-        ejecutar_truncate();
+        ejecutar_truncate(instruccion);
         break;
     case OP_WRITE:
-        ejecutar_write();
+        ejecutar_write(instruccion);
         break;
     case OP_READ:
-        ejecutar_read();
+        ejecutar_read(instruccion, pid, pc);
         break;
     case OP_TAG:
-        ejecutar_tag();
+        ejecutar_tag(instruccion);
         break;
     case OP_COMMIT:
-        ejecutar_commit();
+        ejecutar_commit(instruccion);
         break;
     case OP_FLUSH:
-        ejecutar_flush();
+        ejecutar_flush(instruccion);
         break;
     case OP_DELETE:
-        ejecutar_delete();
+        ejecutar_delete(instruccion);
         break;
     case OP_END:
-        ejecutar_end();
+        ejecutar_end(pid, pc);
         break;
     default:
         break;
@@ -237,20 +233,15 @@ void resetear_variables(){
     pthread_mutex_unlock(&mutex_desalojo_query);
 }
 
-void terminar_query(){
-    // Avisar a master de que terminó la query
-    t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
-    agregar_a_paquete(paquete, query_en_ejecucion->pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, query_en_ejecucion->pc, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_master);
-    free(paquete);
-}
+void desalojar_query(uint32_t pid, uint32_t pc){
+    // Primero, hay que hacer un flush de todos los File:Tag modificados)
 
-void desalojar_query(){
     // Avisar a master de que terminó la query
     t_paquete* paquete = crear_paquete(DESALOJAR_QUERY);
-    agregar_a_paquete(paquete, query_en_ejecucion->pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, query_en_ejecucion->pc, sizeof(uint32_t));
+
+    agregar_a_paquete(paquete, pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, pc, sizeof(uint32_t));
+
     enviar_paquete(paquete, socket_master);
     free(paquete);
 }
@@ -258,95 +249,106 @@ void desalojar_query(){
 
 // Implementación de cada instrucción
 
-void ejecutar_create(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+void ejecutar_create(t_instruccion* instruccion) {
     t_paquete* paquete = crear_paquete(OP_CREATE);
-    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
-    
-    enviar_paquete(paquete, socket_storage);
 
-    // Esperar respuesta del Storage
-    op_code respuesta = recibir_operacion(socket_storage);
-    // if (respuesta == OPERACION_FALLIDA) {
-    //     log_error(logger_worker, "Query %d: Falló la operación CREATE en Storage.", pid);
-    //     // Manejar finalización de la query por error
-    // }
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+
+    enviar_paquete(paquete, socket_storage);
+    free(paquete);
 }
 
-void ejecutar_truncate(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+void ejecutar_truncate(t_instruccion* instruccion) {
     t_paquete* paquete = crear_paquete(OP_TRUNCATE);
     
-    uint32_t tamanio = atoi(instruccion->parametro[1]);
+    uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[1]);
     agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
     agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_storage);
+    free(paquete);
     
-    // Esperar respuesta del Storage
-    recibir_operacion(socket_storage);
 }
 
-void ejecutar_read(t_instruccion* instruccion, int socket_storage, int socket_master, uint32_t pid) {
-    t_paquete* peticion_bloque = crear_paquete(OP_READ);
+void ejecutar_write(t_instruccion* instruccion){
+    t_paquete* paquete = crear_paquete(OP_WRITE);
+
+    uint32_t direccion_base = (uint32_t) atoi(instruccion->parametro[1]);
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    agregar_a_paquete(paquete, &direccion_base, sizeof(uint32_t));
+    agregar_a_paquete(paquete, instruccion->parametro[2], strlen(instruccion->parametro[0]) + 1);
+
+    enviar_paquete(paquete, socket_storage);
+    free(paquete);
+}
+
+void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
+    t_paquete* paquete = crear_paquete(OP_READ);
 
     uint32_t direccion_base = atoi(instruccion->parametro[1]);
-    // uint32_t nro_bloque = direccion_base / config_worker->tam_pagina;
+    uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[2]);
 
-    agregar_a_paquete(peticion_bloque, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
-    // agregar_a_paquete(peticion_bloque, &nro_bloque, sizeof(uint32_t));
-    enviar_paquete(peticion_bloque, socket_storage);
-
-    // Esperar respuesta storage
-    op_code cod_op = recibir_operacion(socket_storage);
-    t_list* lista_datos = recibir_paquete(socket_storage);
-    char* contenido_leido = list_get(lista_datos, 0);
-
-    // Enviar datos a master
-    // t_paquete* paquete_a_master = crear_paquete(OP_ENVIAR_LECTURA);
-    // agregar_a_paquete(paquete_a_master, &pid, sizeof(uint32_t));
-    // agregar_a_paquete(paquete_a_master, contenido_leido, strlen(contenido_leido) + 1);
-    // enviar_paquete(paquete_a_master, socket_master);
-    
-    // list_destroy_and_destroy_elements(lista_datos, free);
-}
-
-void ejecutar_flush(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
-
-    log_info(logger_worker, "Query %d: Iniciando FLUSH para %s.", pid, instruccion->parametro[0]);
-    
-    t_paquete* paquete = crear_paquete(OP_FLUSH);
     agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    agregar_a_paquete(paquete, &direccion_base, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
+
     enviar_paquete(paquete, socket_storage);
-    recibir_operacion(socket_storage);
+    free(paquete);
 }
 
-void ejecutar_commit(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
-    // Primero, se debe hacer un FLUSH implícito
-    ejecutar_flush(instruccion, socket_storage, pid);
-
-    t_paquete* paquete = crear_paquete(OP_COMMIT);
-    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
-    enviar_paquete(paquete, socket_storage);
-    recibir_operacion(socket_storage);
-}
-
-void ejecutar_tag(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
+void ejecutar_tag(t_instruccion* instruccion) {
     t_paquete* paquete = crear_paquete(OP_TAG);
 
     agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
     agregar_a_paquete(paquete, instruccion->parametro[1], strlen(instruccion->parametro[1]) + 1);
+
     enviar_paquete(paquete, socket_storage);
-    recibir_operacion(socket_storage);
+    free(paquete);
 }
 
-void ejecutar_delete(t_instruccion* instruccion, int socket_storage, uint32_t pid) {
-    t_paquete* paquete = crear_paquete(OP_DELETE);
+void ejecutar_commit(t_instruccion* instruccion) {
+    // Primero, se debe hacer un FLUSH 
+    ejecutar_flush(instruccion);
+
+    t_paquete* paquete = crear_paquete(OP_COMMIT);
     agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
     enviar_paquete(paquete, socket_storage);
+
     recibir_operacion(socket_storage);
+    free(paquete);
 }
 
-void ejecutar_end(int socket_master, uint32_t pid) {
-    // t_paquete* paquete = crear_paquete(OP_END);
-    // agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    // enviar_paquete(paquete, socket_master);
+void ejecutar_flush(t_instruccion* instruccion) {
+    t_paquete* paquete = crear_paquete(OP_FLUSH);
+    
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+
+    // Pasar todas las modificaciones realizadas en Memoria Interna de un File:Tag
+
+    enviar_paquete(paquete, socket_storage);
+    free(paquete);
+}
+
+void ejecutar_delete(t_instruccion* instruccion) {
+    t_paquete* paquete = crear_paquete(OP_DELETE);
+
+    agregar_a_paquete(paquete, instruccion->parametro[0], strlen(instruccion->parametro[0]) + 1);
+    enviar_paquete(paquete, socket_storage);
+
+    recibir_operacion(socket_storage);
+    free(paquete);
+}
+
+void ejecutar_end(uint32_t pid, uint32_t pc) {
+    // Modifico variable global de exit a true
+    pthread_mutex_lock(&mutex_exit_query);
+    exit_query = 1;
+    pthread_mutex_unlock(&mutex_exit_query);
+
+    t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
+    agregar_a_paquete(paquete, pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, pc, sizeof(uint32_t));
+
+    enviar_paquete(paquete, socket_master);
+    free(paquete);
 }
