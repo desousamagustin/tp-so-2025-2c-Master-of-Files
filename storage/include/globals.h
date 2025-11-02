@@ -25,6 +25,7 @@ extern t_log* logger_storage;
 extern t_storage_config* storage_config;
 extern t_storage_runtime storage_runtime;
 extern int workers_online;
+extern volatile sig_atomic_t stop_server;
 extern pthread_mutex_t mx_workers;
 
 

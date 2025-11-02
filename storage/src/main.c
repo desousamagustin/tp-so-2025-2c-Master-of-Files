@@ -1,4 +1,22 @@
 #include "../include/main.h"
+#include <signal.h>
+#include <unistd.h>
+#include <sys/socket.h>
+
+static void sigint_handler(int sig) {
+    (void)sig;
+    stop_server = 1;
+
+    // Romper el accept() en el hilo servidor:
+    int fd = fd_server;      // leer copia local
+    if (fd >= 0) {
+        // Evita nuevos accept/IO; ambas son async-signal-safe
+        shutdown(fd, SHUT_RDWR);
+        close(fd);
+        // Opcional: marcar -1 para no re-cerrar más tarde
+        fd_server = -1;
+    }
+}
 
 int main(int argc, char* argv[]) {
     // Resolver path del config:
@@ -14,12 +32,17 @@ int main(int argc, char* argv[]) {
         snprintf(path_config, sizeof(path_config), "%s", argv[1]);
     }
 
+    struct sigaction sa = {0};
+    sa.sa_handler = sigint_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    sigaction(SIGINT, &sa, NULL);
+
     if (!init_storage(path_config)) {
         fprintf(stderr, "No se pudo inicializar configuración módulo storage\n");
         return EXIT_FAILURE;
     }
 
-    // Variante B: levantar el server en un hilo
     pthread_t hilo_servidor;
     pthread_create(&hilo_servidor, NULL, crear_server_storage, NULL);
     pthread_join(hilo_servidor, NULL);

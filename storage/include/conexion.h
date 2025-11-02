@@ -12,10 +12,6 @@
 #include <errno.h>
 
 void* crear_server_storage(void* _unused);
-void* conexion_con_worker(void* _unused); 
 
-
-
-extern pthread_t hilo_servidor;
 
 #endif // CONEXION_H

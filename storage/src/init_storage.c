@@ -171,10 +171,11 @@ bool formatear_fs(const char* raiz) {
     if (fh) fclose(fh);
 
     long block_size = storage_runtime.block_size;
+    long fs_size      = storage_runtime.fs_size;
     long total_blocks = storage_runtime.fs_size / storage_runtime.block_size;
     long bitmap_bytes = (total_blocks + 7) / 8;
 
-    if(block_size <=0 || total_blocks <= 0 || storage_runtime.block_size % block_size != 0)
+    if(block_size <=0 || total_blocks <= 0 || fs_size % block_size != 0)
     {
         log_error(logger_storage, "Tamaños inválidos: FS_SIZE=%d BLOCK_SIZE=%d",storage_runtime.fs_size, storage_runtime.block_size);
         return false;    

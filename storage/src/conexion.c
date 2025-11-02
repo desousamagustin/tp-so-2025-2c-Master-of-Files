@@ -1,19 +1,5 @@
 #include "../include/conexion.h"
 
-pthread_t hilo_servidor;
-
-static volatile sig_atomic_t stop_server = 0;
-
-static void sigint_handler(int sig) {
-    (void)sig;
-    stop_server = 1;
-    // Cerrar el socket de escucha para desbloquear accept()
-    if (fd_server >= 0) {
-        close(fd_server);
-        fd_server = -1;
-    }
-}
-
 typedef struct {
     int sock;
 } t_worker_ctx;
@@ -42,18 +28,14 @@ static void* hilo_worker(void* _ctx) {
     inc_workers();
     //atender secuencialmente cada worker
     atender_worker(sock);
-
+    close(sock);
     dec_workers();
     return NULL;
 }
 
 
 void* crear_server_storage(void* _unused) {
-    struct sigaction sa = {0};
-    sa.sa_handler = sigint_handler;
-    sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
-    sigaction(SIGINT, &sa, NULL);
+
 
     // Escuchar en todas las interfaces (0.0.0.0)
     fd_server = iniciar_servidor(logger_storage, "STORAGE", "0.0.0.0",storage_config->PUERTO_ESCUCHA);
