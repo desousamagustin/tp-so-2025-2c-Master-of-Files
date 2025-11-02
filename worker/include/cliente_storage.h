@@ -4,6 +4,7 @@
 #include "pthread.h"
 #include <utils/conexion.h>
 #include <utils/util.h>
+#include "./globals.h"
 
 void* atender_storage(void*);
 

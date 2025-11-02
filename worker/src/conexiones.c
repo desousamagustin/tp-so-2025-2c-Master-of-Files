@@ -35,6 +35,7 @@ int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
     return socket_storage;
 }
 
+
 int conectar_con_master(char* id_worker) {
     log_info(logger_worker,"Conectando con Master...");
     int socket_master = crear_conexion(logger_worker,"server_master",config_get_string_value(config_worker,"IP_MASTER"),config_get_string_value(config_worker,"PUERTO_MASTER"));
@@ -49,3 +50,6 @@ int conectar_con_master(char* id_worker) {
 
     return socket_master;
 }
+
+
+

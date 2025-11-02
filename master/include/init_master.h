@@ -31,7 +31,9 @@ typedef enum {
 }t_estado_worker;
 typedef struct{
     int socket;
+    int socket_interrupt;
     uint32_t pid_ejecutando;
+    char* id_worker;
     t_estado_worker estado;
 }t_worker;
 typedef struct

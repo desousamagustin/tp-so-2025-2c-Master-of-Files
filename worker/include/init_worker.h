@@ -2,22 +2,10 @@
 #define WORKER_H
 
 #include "../../utils/src/utils/util.h"
-
-extern t_log* logger_worker;
-extern t_config* config_worker;
-
-typedef struct {
-    uint32_t frame;
-    uint32_t bit_validez;
-} t_pagina;
-
-typedef struct {
-    uint32_t pid;
-    t_list* paginas;
-} t_tabla_paginas;
+#include "./globals.h"
 
 void inicializar_logger();
 void inicializar_config(char*);
-void init_worker(uint32_t tam_pagina,char* config);
+void init_worker(char* config,uint32_t tam_pagina);
 
 #endif
