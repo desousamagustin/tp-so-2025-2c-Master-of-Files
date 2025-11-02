@@ -18,12 +18,10 @@ void* atender_master(void* socket_m) {
         switch (cod_op) {
             case ENVIO_QUERY:
 
-                pthread_mutex_lock(&mutex_desalojar_query);
-                desalojar_query = 0;
-                pthread_mutex_unlock(&mutex_desalojar_query);
-
-                t_solicitud_query* query = deserializar_solicitud_query(paquete);
-                log_info(logger_worker, "PID: %u, PC: %u, Query: %s", query->pid, query->pc, query->query); 
+                pthread_mutex_lock(&mutex_query_en_ejecucion);
+                query_en_ejecucion = deserializar_solicitud_query(paquete);
+                log_info(logger_worker, "PID: %u, PC: %u, File: %s", query_en_ejecucion->pid, query_en_ejecucion->pc, query_en_ejecucion->file); 
+                pthread_mutex_unlock(&mutex_query_en_ejecucion);
 
                 // Aviso al hilo de ciclo de instrucción para ejecutar la query
                 sem_post(&ejecutar_query);

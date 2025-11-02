@@ -56,12 +56,16 @@ extern t_list* instrucciones_queries;
 extern t_list* tablas_paginas;
 extern t_list* frames;
 extern void* memoria_interna;
-extern bool desalojar_query;
+extern bool desalojo_query;
+extern bool exit_query;
+extern t_solicitud_query* query_en_ejecucion;
 
 // SEMÁFOROS
 extern sem_t ejecutar_query;
 extern pthread_mutex_t mutex_instrucciones;
 extern pthread_mutex_t mutex_tablas_paginas;
-extern pthread_mutex_t mutex_desalojar_query;
+extern pthread_mutex_t mutex_desalojo_query;
+extern pthread_mutex_t mutex_query_en_ejecucion;
+extern pthread_mutex_t mutex_exit_query;
 
 #endif

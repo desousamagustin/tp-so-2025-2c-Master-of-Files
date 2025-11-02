@@ -5,15 +5,34 @@ void* ciclo_de_ejecucion(){
     while(1){
         // Espero a que llegue una query
         sem_wait(&ejecutar_query);
+        
+        // Reseteo variables
+        resetear_variables();
+        
+        while(!desalojo_query && !exit_query){
 
-        while(!desalojar_query){
             // Ejecuto próxima instrucción de la lista
+            pthread_mutex_lock(&mutex_instrucciones);
             t_instruccion* proxima_instruccion = list_get(instrucciones_queries, 0);
+            pthread_mutex_unlock(&mutex_instrucciones);
+
             ejecutar_instruccion(proxima_instruccion);
 
-
-
+            // Aumento PC
+            pthread_mutex_lock(&mutex_query_en_ejecucion);
+            query_en_ejecucion->pc++;
+            pthread_mutex_unlock(&mutex_query_en_ejecucion);
         }
+
+        // Check si hay desalojo o si la query hizo exit. 
+        pthread_mutex_lock(&mutex_exit_query);
+        if (exit_query) terminar_query();
+        pthread_mutex_unlock(&mutex_exit_query);
+
+        pthread_mutex_lock(&mutex_desalojo_query);
+        if (desalojo_query && !exit_query) desalojar_query();
+        pthread_mutex_unlock(&mutex_desalojo_query);
+
     }
 }
 
@@ -161,7 +180,38 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
 }
 
 void ejecutar_instruccion(t_instruccion* instruccion){
-
+    switch (instruccion->codigo_instruccion)
+    {
+    case OP_CREATE:
+        ejecutar_create();
+        break;
+    case OP_TRUNCATE:
+        ejecutar_truncate();
+        break;
+    case OP_WRITE:
+        ejecutar_write();
+        break;
+    case OP_READ:
+        ejecutar_read();
+        break;
+    case OP_TAG:
+        ejecutar_tag();
+        break;
+    case OP_COMMIT:
+        ejecutar_commit();
+        break;
+    case OP_FLUSH:
+        ejecutar_flush();
+        break;
+    case OP_DELETE:
+        ejecutar_delete();
+        break;
+    case OP_END:
+        ejecutar_end();
+        break;
+    default:
+        break;
+    }
 }
 
 op_code obtener_codigo_instruccion(const char* str) {
@@ -174,6 +224,35 @@ op_code obtener_codigo_instruccion(const char* str) {
     if (strcmp(str, "FLUSH") == 0) return OP_FLUSH;
     if (strcmp(str, "DELETE") == 0) return OP_DELETE;
     if (strcmp(str, "END") == 0) return OP_END;
+}
+
+void resetear_variables(){
+    pthread_mutex_lock(&mutex_exit_query);
+    exit_query = 0;
+    pthread_mutex_unlock(&mutex_exit_query);
+
+
+    pthread_mutex_lock(&mutex_desalojo_query);
+    desalojo_query = 0;
+    pthread_mutex_unlock(&mutex_desalojo_query);
+}
+
+void terminar_query(){
+    // Avisar a master de que terminó la query
+    t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
+    agregar_a_paquete(paquete, query_en_ejecucion->pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, query_en_ejecucion->pc, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_master);
+    free(paquete);
+}
+
+void desalojar_query(){
+    // Avisar a master de que terminó la query
+    t_paquete* paquete = crear_paquete(DESALOJAR_QUERY);
+    agregar_a_paquete(paquete, query_en_ejecucion->pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, query_en_ejecucion->pc, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_master);
+    free(paquete);
 }
 
 
