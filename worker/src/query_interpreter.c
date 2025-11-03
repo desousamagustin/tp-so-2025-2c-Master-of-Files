@@ -237,7 +237,7 @@ void desalojar_query(uint32_t pid, uint32_t pc){
     // Primero, hay que hacer un flush de todos los File:Tag modificados)
 
     // Avisar a master de que terminó la query
-    t_paquete* paquete = crear_paquete(DESALOJAR_QUERY);
+    t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
 
     agregar_a_paquete(paquete, pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, pc, sizeof(uint32_t));
