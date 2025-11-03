@@ -1,14 +1,5 @@
 #include "../include/init_worker.h"
 
-t_log* logger_worker;
-t_config* config_worker;
-t_list* instrucciones_queries;
-t_list* tablas_paginas;
-t_list* frames;
-void* memoria_interna;
-pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;
-
 void inicializar_config(char* nombre_config) {
     char* prefijo = "config/";
     int path_length = strlen(prefijo) + strlen(nombre_config) + 1;
@@ -91,10 +82,15 @@ bool init_memoria_interna(uint32_t tam_pagina) {
     return 0;
 }
 
+void iniciar_semaforos(){
+    sem_init(&ejecutar_query, 0, 0);
+}
+
 void init_worker(char* config,uint32_t tam_pagina) {
     bool instrucciones = init_instrucciones_queries();
     bool tablas_paginas = init_tablas_paginas();
     bool memoria_interna = init_memoria_interna(tam_pagina);
+    iniciar_semaforos();
 
     if(instrucciones && tablas_paginas && memoria_interna)
         log_info(logger_worker,"Estructuras creadas correctamente.");

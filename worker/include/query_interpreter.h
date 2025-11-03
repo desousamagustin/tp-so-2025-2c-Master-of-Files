@@ -3,13 +3,26 @@
 
 #include "../include/cliente_master.h"
 #include "../include/init_worker.h"
+#include "./globals.h"
 
-extern t_log* logger_worker;
-extern t_list* instrucciones_queries;
-extern t_list* tablas_paginas;
-extern pthread_mutex_t mutex_instrucciones;
-extern pthread_mutex_t mutex_tablas_paginas;
-
-void* atender_master(void*);
+void* ciclo_de_ejecucion();
 t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete);
+void crear_tabla_paginas(t_solicitud_query* query);
+op_code obtener_codigo_instruccion(const char* str);
+void leer_instrucciones_query(t_solicitud_query* solicitud_query);
+void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
+void resetear_variables();
+void desalojar_query(uint32_t pid, uint32_t pc);
+
+// Instrucciones
+void ejecutar_create(t_instruccion* instruccion);
+void ejecutar_truncate(t_instruccion* instruccion);
+void ejecutar_write(t_instruccion* instruccion);
+void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
+void ejecutar_tag(t_instruccion* instruccion);
+void ejecutar_commit(t_instruccion* instruccion);
+void ejecutar_flush(t_instruccion* instruccion);
+void ejecutar_delete(t_instruccion* instruccion);
+void ejecutar_end(uint32_t pid, uint32_t pc);
+
 #endif

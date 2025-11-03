@@ -51,17 +51,5 @@ int conectar_con_master(char* id_worker) {
     return socket_master;
 }
 
-int conectar_con_master_interrupt(char* id_worker) {
-    log_info(logger_worker,"Conectando con Master INTERRUPT");
-    int socket_interrupt = crear_conexion(logger_worker, "server_master",
-        config_get_string_value(config_worker, "IP_MASTER"),
-        config_get_string_value(config_worker, "PUERTO_MASTER"));
-
-    if (realizar_handshake(socket_interrupt, HANDSHAKE_WORKER_INTERRUPT, id_worker) != HANDSHAKE_OK)
-        exit(EXIT_FAILURE);
-
-    return socket_interrupt;
-}
-
 
 

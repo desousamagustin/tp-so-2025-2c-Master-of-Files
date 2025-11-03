@@ -1,0 +1,70 @@
+#ifndef GLOBALS_H
+#define GLOBALS_H
+
+#include <utils/util.h>
+#include <utils/conexion.h>
+#include "semaphore.h"
+#include <string.h> 
+#include <stdlib.h> 
+#include <stdio.h>  
+#include <stdint.h>
+
+// CONSTANTES
+#define LONGITUD_MAX_LINEA 256
+
+// ESTRUCTURAS
+typedef struct {
+    uint32_t pid;
+    uint32_t pc;
+    char* file;
+}t_solicitud_query;
+
+typedef struct {
+    uint32_t nro_instruccion;
+    op_code codigo_instruccion;
+    char* parametro[3];
+}t_instruccion;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t pc;
+} t_query_en_ejecucion;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t libre;
+    uint32_t numero;
+}t_frame;
+
+typedef struct {
+    uint32_t frame;
+    uint32_t bit_validez;
+} t_pagina;
+
+typedef struct {
+    uint32_t pid;
+    t_list* paginas;
+} t_tabla_paginas;
+
+// VARIABLES GLOBALES
+extern int socket_storage;
+extern int socket_master;
+extern t_log* logger_worker;
+extern t_config* config_worker;
+extern t_list* instrucciones_queries;
+extern t_list* tablas_paginas;
+extern t_list* frames;
+extern void* memoria_interna;
+extern bool desalojo_query;
+extern bool exit_query;
+extern t_solicitud_query* query_en_ejecucion;
+
+// SEMÁFOROS
+extern sem_t ejecutar_query;
+extern pthread_mutex_t mutex_instrucciones;
+extern pthread_mutex_t mutex_tablas_paginas;
+extern pthread_mutex_t mutex_desalojo_query;
+extern pthread_mutex_t mutex_query_en_ejecucion;
+extern pthread_mutex_t mutex_exit_query;
+
+#endif
