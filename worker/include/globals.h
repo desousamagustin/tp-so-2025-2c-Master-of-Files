@@ -31,15 +31,19 @@ typedef struct {
 } t_query_en_ejecucion;
 
 typedef struct {
+    uint32_t frame;
+    uint32_t bit_validez;
+    uint32_t bit_uso;
+    uint32_t bit_modificado;
+    long timestamp_ultimo_uso;
+} t_pagina;
+
+typedef struct {
     uint32_t pid;
     uint32_t libre;
     uint32_t numero;
+    t_pagina* pagina;
 }t_frame;
-
-typedef struct {
-    uint32_t frame;
-    uint32_t bit_validez;
-} t_pagina;
 
 typedef struct {
     uint32_t pid;
@@ -53,11 +57,13 @@ extern t_log* logger_worker;
 extern t_config* config_worker;
 extern t_list* instrucciones_queries;
 extern t_list* tablas_paginas;
-extern t_list* frames;
+extern t_frame* frames;
+extern int cantidad_frames;
 extern void* memoria_interna;
 extern bool desalojo_query;
 extern bool exit_query;
 extern t_solicitud_query* query_en_ejecucion;
+extern int puntero_clock;
 
 // SEMÁFOROS
 extern sem_t ejecutar_query;

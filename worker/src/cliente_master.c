@@ -27,7 +27,7 @@ void* atender_master(void* socket_m) {
                 sem_post(&ejecutar_query);
 
                 //crear_tabla_paginas(query);
-                //leer_instrucciones_query(query);
+                leer_instrucciones_query(query_en_ejecucion);
 
                 uint32_t pc_resultado;// = ejecutar_instrucciones(); // Esta funcion ejecuta, una por una, las instrucciones y, al final de cada ejecucion, pregunta si tiene que desalojar
 
