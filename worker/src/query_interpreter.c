@@ -4,7 +4,7 @@ void* ciclo_de_ejecucion(){
 
     while(1){
         // Espero a que llegue una query
-        sem_wait(&ejecutar_query);
+        sem_wait(&sem_ejecutar_query);
         uint32_t pid = query_en_ejecucion->pid;
         uint32_t pc = query_en_ejecucion->pc;
         
@@ -20,10 +20,11 @@ void* ciclo_de_ejecucion(){
 
             ejecutar_instruccion(proxima_instruccion, pid, pc);
 
+            // Esperar a que termine la ejecución
+            sem_wait(&sem_seguir_ejecucion);
+
             // Aumento PC
-            pthread_mutex_lock(&mutex_query_en_ejecucion);
-            query_en_ejecucion->pc++;
-            pthread_mutex_unlock(&mutex_query_en_ejecucion);
+            pc++;
         }
 
         // Check si hay desalojo sin que haya sido exit la última inst que ejecutó. 
@@ -267,7 +268,6 @@ void ejecutar_truncate(t_instruccion* instruccion) {
 
     enviar_paquete(paquete, socket_storage);
     free(paquete);
-    
 }
 
 void ejecutar_write(t_instruccion* instruccion){
