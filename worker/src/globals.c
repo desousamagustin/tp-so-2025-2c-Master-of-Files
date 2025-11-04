@@ -14,7 +14,8 @@ bool exit_query = 0;
 t_solicitud_query* query_en_ejecucion;
 
 // SEMÁFOROS
-sem_t ejecutar_query;
+sem_t sem_ejecutar_query;
+sem_t sem_seguir_ejecucion;
 pthread_mutex_t mutex_desalojo_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;

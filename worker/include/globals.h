@@ -60,7 +60,8 @@ extern bool exit_query;
 extern t_solicitud_query* query_en_ejecucion;
 
 // SEMÁFOROS
-extern sem_t ejecutar_query;
+extern sem_t sem_ejecutar_query;
+extern sem_t sem_seguir_ejecucion;
 extern pthread_mutex_t mutex_instrucciones;
 extern pthread_mutex_t mutex_tablas_paginas;
 extern pthread_mutex_t mutex_desalojo_query;
