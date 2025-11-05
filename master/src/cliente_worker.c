@@ -55,8 +55,6 @@ void master_atender_worker(void *socket)
 
                 t_query* query_lectura = buscar_query(pid_lectura);
 
-                
-
                 reenviar_lectura_a_query_control(query_lectura,id_worker,file,tag,contenido);
 
                 log_info(logger_master, "MENSAJE DE LECTURA ENVIADO A QUERY CONTROL");
@@ -64,7 +62,6 @@ void master_atender_worker(void *socket)
             case RESPUESTA_DESALOJO_PRIORIDAD:
                 log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
-
                 
                 break;
             case RESPUESTA_DESALOJO_ERROR:

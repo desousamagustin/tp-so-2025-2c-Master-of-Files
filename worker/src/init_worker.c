@@ -47,26 +47,20 @@ bool init_tablas_paginas() {
 }
 
 bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
-    frames = list_create();
 
-    uint32_t cant_frames;
-    int i = 0;
-
-    if(tam_pagina != 0) {
-        cant_frames = tam_memoria / tam_pagina;
+    if(!tam_pagina) {
+        log_error(logger_worker,"El tamaño de página es igual a cero");
+        return EXIT_FAILURE;
     }
 
-    for(i; i < cant_frames; i++) {
-		t_frame* frame = malloc(sizeof(t_frame));
-		frame->pid = -1;
-		frame->libre = 1;
-		frame->numero = i;
-		list_add(frames,frame);
-	}
-
-    if(i == cant_frames) return 1;
+    cantidad_frames = tam_memoria / tam_pagina;
     
-    return 0;
+    frames = calloc(cantidad_frames,sizeof(t_frame));
+
+    if(frames == NULL)
+        return 0;
+    
+    return 1;
 }
 
 bool init_memoria_interna(uint32_t tam_pagina) {
@@ -75,7 +69,7 @@ bool init_memoria_interna(uint32_t tam_pagina) {
     bool frames_creados = init_frames(tam_memoria,tam_pagina);
 
     if((memoria_interna && frames_creados)) {
-        log_info(logger_worker,"Memoria interna reservada correctamente. Tamaño: %d - frames creados: %d",tam_memoria,list_size(frames));
+        log_info(logger_worker,"Memoria interna reservada correctamente. Tamaño: %d - frames creados: %d",tam_memoria,cantidad_frames);
         return 1;
     }
 
@@ -83,7 +77,8 @@ bool init_memoria_interna(uint32_t tam_pagina) {
 }
 
 void iniciar_semaforos(){
-    sem_init(&ejecutar_query, 0, 0);
+    sem_init(&sem_ejecutar_query, 0, 0);
+    sem_init(&sem_seguir_ejecucion, 0, 0);
 }
 
 void init_worker(char* config,uint32_t tam_pagina) {
