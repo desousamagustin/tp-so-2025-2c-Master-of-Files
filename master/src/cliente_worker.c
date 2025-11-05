@@ -103,6 +103,7 @@ t_worker* crear_estructura_worker(int* conexion_worker,char* id_worker){
 
 	nuevo_worker->id_worker = id_worker;
     nuevo_worker->pid_ejecutando = -1;
+    pthread_mutex_init(&nuevo_worker->mutex, NULL); 
 
     return nuevo_worker;
 }
@@ -111,12 +112,14 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
     uint32_t pid = *((uint32_t *)list_get(paquete, 0));
     uint32_t pc = *((uint32_t *)list_get(paquete, 1));
 
-    pthread_mutex_lock(&mutex_lista_workers);
+    pthread_mutex_lock(&worker->mutex);
     worker->estado= FREE;
-    pthread_mutex_unlock(&mutex_lista_workers);
+    pthread_mutex_unlock(&worker->mutex);
 
     t_query* query = buscar_query(pid);
+    pthread_mutex_lock(&query->mutex);
     query->pc = pc;
+    pthread_mutex_unlock(&query->mutex);
 
     log_info(logger_master,
         "## Se desaloja la Query <%u> (<%u>) del Worker <%s> - Motivo: <%s>",
@@ -152,6 +155,13 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
         sem_post(&sem_worker_libre);
     }
 
+    if (worker_desconectado->id_worker != NULL){
+        free(worker_desconectado->id_worker);
+    }
+
+    close(worker_desconectado->socket);
+    free(worker_desconectado);
+
 }
 
 void enviar_query_a_worker(t_query* query){
@@ -169,16 +179,22 @@ void enviar_query_a_worker(t_query* query){
         agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
         agregar_a_paquete(paquete, &(query->pc), sizeof(uint32_t));
         agregar_a_paquete(paquete, query->path_query, strlen(query->path_query) + 1);
-        query->worker=worker_libre->socket;
+
+
+        pthread_mutex_lock(&query->mutex);
+        query->worker = worker_libre->socket;
+        pthread_mutex_unlock(&query->mutex);
+
+
         enviar_paquete(paquete, worker_libre->socket);
         eliminar_paquete(paquete);
     }
 }
 
 void desalojar_worker(t_query* query, op_code motivo){
+    pthread_mutex_lock(&query->mutex);
     int socket_worker_a_desalojar = query->worker;
-
-    
+    pthread_mutex_unlock(&query->mutex);
 
     if(socket_worker_a_desalojar > 0){
 
@@ -207,7 +223,12 @@ t_query* buscar_query_por_worker(int socket_worker) {
     t_query* encontrada = NULL;
     for (int i = 0; i < list_size(lista_query); i++) {
         t_query* q = list_get(lista_query, i);
-        if (q->worker == socket_worker) {
+
+        pthread_mutex_lock(&q->mutex);
+        int worker = q->worker;
+        pthread_mutex_unlock(&q->mutex);
+
+        if (worker == socket_worker) {
             encontrada = q;
             break;
         }
@@ -217,16 +238,20 @@ t_query* buscar_query_por_worker(int socket_worker) {
     return encontrada;
 }
 
+
 t_worker* obtener_worker_disponible(){
     pthread_mutex_lock(&mutex_lista_workers);
-    for(int i=0;i<list_size(lista_worker);i++ ){
-        t_worker* worker_libre = list_get(lista_worker,i);
+
+    for(int i = 0; i < list_size(lista_worker); i++){
+        t_worker* worker_libre = list_get(lista_worker, i);
         if(worker_libre->estado == FREE){
             worker_libre->estado = EXECUTE;
             pthread_mutex_unlock(&mutex_lista_workers);
             return worker_libre;
         }
     }
+
     pthread_mutex_unlock(&mutex_lista_workers);
     return NULL;
 }
+

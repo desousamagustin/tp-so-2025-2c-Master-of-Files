@@ -34,6 +34,7 @@ typedef struct{
     uint32_t pid_ejecutando;
     char* id_worker;
     t_estado_worker estado;
+    pthread_mutex_t mutex;
 }t_worker;
 typedef struct
 {
@@ -44,6 +45,7 @@ typedef struct
     int worker;
     char* path_query;
     t_estado estado;
+    pthread_mutex_t mutex;
 } t_query;
 
 
