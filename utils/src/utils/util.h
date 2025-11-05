@@ -49,15 +49,7 @@ typedef  enum
     OP_DELETE   = 16,
     OP_FLUSH    = 17,
     OP_END,
-    OP_UNKNOWN,
-    OP_CREATE_ERROR, 
-    OP_TRUNCATE_ERROR, 
-    OP_TAG_ERROR,      
-    OP_COMMIT_ERROR,
-    OP_WRITE_ERROR,
-    OP_READ_ERROR,
-    OP_DELETE_ERROR,
-    OP_FLUSH_ERROR
+    OP_UNKNOWN
 
 } op_code; 
 

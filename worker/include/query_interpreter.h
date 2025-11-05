@@ -13,16 +13,17 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query);
 void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
 void resetear_variables();
 void desalojar_query(uint32_t pid, uint32_t pc);
+t_file_tag* separar_en_file_y_tag(char *inst);
 
 // Instrucciones
-void ejecutar_create(t_instruccion* instruccion);
-void ejecutar_truncate(t_instruccion* instruccion);
-void ejecutar_write(t_instruccion* instruccion);
+void ejecutar_create(t_instruccion* instruccion, uint32_t pid);
+void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid);
+void ejecutar_write(t_instruccion* instruccion, uint32_t pid);
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
-void ejecutar_tag(t_instruccion* instruccion);
-void ejecutar_commit(t_instruccion* instruccion);
-void ejecutar_flush(t_instruccion* instruccion);
-void ejecutar_delete(t_instruccion* instruccion);
+void ejecutar_tag(t_instruccion* instruccion, uint32_t pid);
+void ejecutar_commit(t_instruccion* instruccion, uint32_t pid);
+void ejecutar_flush(t_instruccion* instruccion, uint32_t pid);
+void ejecutar_delete(t_instruccion* instruccion, uint32_t pid);
 void ejecutar_end(uint32_t pid, uint32_t pc);
 
 #endif

@@ -46,6 +46,11 @@ typedef struct {
     t_list* paginas;
 } t_tabla_paginas;
 
+typedef struct {
+    char* file;
+    char* tag;
+} t_file_tag;
+
 // VARIABLES GLOBALES
 extern int socket_storage;
 extern int socket_master;
