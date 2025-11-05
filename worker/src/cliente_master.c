@@ -24,23 +24,25 @@ void* atender_master(void* socket_m) {
                 pthread_mutex_unlock(&mutex_query_en_ejecucion);
 
                 // Aviso al hilo de ciclo de instrucción para ejecutar la query
-                sem_post(&ejecutar_query);
+                sem_post(&sem_ejecutar_query);
 
-                //crear_tabla_paginas(query);
-                leer_instrucciones_query(query_en_ejecucion);
-
-                uint32_t pc_resultado;// = ejecutar_instrucciones(); // Esta funcion ejecuta, una por una, las instrucciones y, al final de cada ejecucion, pregunta si tiene que desalojar
-
-                if(pc_resultado == -1) // Si devuelve (-1), quiere decir que termino de ejecutar y ahi termina el case. Si devuelve otro numero, quiere decir que la query fue desalojada y hace falltrought para desalojar
-                    break;
-                
             case DESALOJAR_QUERY:
-                //t_paquete* paquete = crear_paquete(DESALOJO); // master se bloquea hasta recibir el mensaje o espera el op code para volver a iterar?
-                //agregar_a_paquete(paquete,pc_resultado,sizeof(uint32_t));
-                //enviar_paquete(paquete,socket_master);
+                
+                // Checkeo que la query a desalojar sea la misma que esta ejecutando
+                if(!es_misma_query(list_get(paquete, 0), query_en_ejecucion->pid)) {
+                    log_trace(logger_worker, "La query a desalojar no coincide con la query en ejecución");
+                    break;
+                }
+
+                pthread_mutex_lock(&mutex_desalojo_query);
+                desalojo_query = 1;
+                pthread_mutex_unlock(&mutex_desalojo_query);
                 break;
         }
     }
 } 
 
+int es_misma_query(uint32_t pid1, uint32_t pid2){
+    return pid1 == pid2;
+}
 
