@@ -9,5 +9,6 @@
 #include "./globals.h"
 
 void* atender_master(void*);
+int es_misma_query(uint32_t pid1, uint32_t pid2);
 
 #endif

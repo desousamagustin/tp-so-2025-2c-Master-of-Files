@@ -5,5 +5,91 @@ void* atender_storage(void* socket_st) {
 
     while (1){
         
+        op_code op = recibir_operacion(socket_storage);
+        t_list* args_respuesta = recibir_paquete(socket_storage);
+
+        switch(op){
+            case OP_CREATE:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP CREATE a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            case OP_TRUNCATE:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP TRUNCATE a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+            }
+
+            case OP_TAG:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP TAG a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            case OP_COMMIT:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP COMMIT a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            case OP_DELETE:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP DELETE a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            case OP_FLUSH:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP FLUSH a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            case OP_READ:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP READ a Storage");
+                char* contenido_leido = *(char*) list_get(args_respuesta, 1);
+                // Enviar info a master
+
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            case OP_WRITE:{
+
+                uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
+                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP WRITE a Storage");
+                sem_post(&sem_seguir_ejecucion);
+                free(args_respuesta);
+                break;
+
+            }
+            default:{
+
+                log_error(logger_worker, "Opción desconocida: %i", op);
+                free(args_respuesta);
+                break;       
+            }
+        }
     }
 }
