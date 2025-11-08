@@ -17,6 +17,7 @@ uint32_t tam_pagina;
 // SEMÁFOROS
 sem_t sem_ejecutar_query;
 sem_t sem_seguir_ejecucion;
+sem_t sem_contenido_pagina;
 pthread_mutex_t mutex_desalojo_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;

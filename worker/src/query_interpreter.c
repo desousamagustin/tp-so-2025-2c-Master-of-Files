@@ -288,11 +288,12 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
 
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
-    uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis;
+    uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis, dir_log;
     char* contenido_a_escribir;
 
-    nro_pag = instruccion->parametro[1]/tam_pagina;
-    offset = instruccion->parametro[1]%tam_pagina;
+    dir_log = (uint32_t) atoi(instruccion->parametro[1]);
+    nro_pag = dir_log/tam_pagina;
+    offset = dir_log%tam_pagina;
     len_contenido = strlen(instruccion->parametro[2]);
     
     cant_chars_primera_pag = tam_pagina - offset;
@@ -304,7 +305,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
     for (uint32_t i = 0; i < cant_iteraciones; i++){
         // Ver si la página esta presente
         // Interpretamos que la páginas estan contiguas en Storage
-        if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido);
+        if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
 
         if (i == 0){
             dir_fis = frame_elegido * tam_pagina + offset;
@@ -327,7 +328,20 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
 
 }
 
-void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
+bool existe_tabla_paginas(uint32_t pid){
+
+}
+
+bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
+
+}
+
+bool escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){
+
+}
+
+
+void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char* file_tag){
 
     // Veo si tengo un frame libre
     if(*frame_elegido = buscar_frame_libre() == -1) {
@@ -337,25 +351,36 @@ void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
     }
 
     // Pedir contenido a storage
-    pedir_contenido_a_storage(nro_pag, pid);
-    wait(&sem_contenido_pagina);
+    pedir_contenido_a_storage(nro_pag, pid, file_tag);
+    // wait(&sem_contenido_pagina);
 }
 
-void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid){
+uint32_t buscar_frame_libre(){
+
+}
+
+uint32_t ejecutar_algoritmo_reemplazo(){
+
+}
+
+bool esta_frame_modificado(uint32_t frame_elegido){
+    
+}
+
+void volcar_pagina_a_storage(uint32_t frame_elegido){
+    
+}
+
+void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
     t_paquete* paquete = crear_paquete(CONTENIDO_PAGINA);
 
-    t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag_src = separar_en_file_y_tag(file_tag);
 
     agregar_a_paquete(paquete, &pid, sizeof(pid));
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
     enviar_paquete(paquete, socket_storage);
     free(paquete);
 }
-
-uint32_t calcular_dir_fis(uint32_t ){
-
-}
-
 
     //t_paquete* paquete = crear_paquete(OP_WRITE);
 
@@ -412,7 +437,7 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid, char* file) {
 
 void ejecutar_commit(t_instruccion* instruccion, uint32_t pid, char* file) {
     // Primero, se debe hacer un FLUSH 
-    ejecutar_flush(instruccion, pid);
+    ejecutar_flush(instruccion, pid, file);
 
     t_paquete* paquete = crear_paquete(OP_COMMIT);
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
