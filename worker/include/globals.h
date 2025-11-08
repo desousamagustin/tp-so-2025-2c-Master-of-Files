@@ -63,10 +63,12 @@ extern void* memoria_interna;
 extern bool desalojo_query;
 extern bool exit_query;
 extern t_solicitud_query* query_en_ejecucion;
+extern uint32_t tam_pagina;
 
 // SEMÁFOROS
 extern sem_t sem_ejecutar_query;
 extern sem_t sem_seguir_ejecucion;
+extern sem_t sem_contenido_pagina;
 extern pthread_mutex_t mutex_instrucciones;
 extern pthread_mutex_t mutex_tablas_paginas;
 extern pthread_mutex_t mutex_desalojo_query;

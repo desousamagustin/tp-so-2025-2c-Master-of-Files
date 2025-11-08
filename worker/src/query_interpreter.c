@@ -7,6 +7,7 @@ void* ciclo_de_ejecucion(){
         sem_wait(&sem_ejecutar_query);
         uint32_t pid = query_en_ejecucion->pid;
         uint32_t pc = query_en_ejecucion->pc;
+        char* file = query_en_ejecucion->file;
         
         // Reseteo variables
         resetear_variables();
@@ -18,7 +19,7 @@ void* ciclo_de_ejecucion(){
             t_instruccion* proxima_instruccion = list_get(instrucciones_queries, 0);
             pthread_mutex_unlock(&mutex_instrucciones);
 
-            ejecutar_instruccion(proxima_instruccion, pid, pc);
+            ejecutar_instruccion(proxima_instruccion, pid, pc, file);
 
             // Esperar a que termine la ejecución
             sem_wait(&sem_seguir_ejecucion);
@@ -176,32 +177,32 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     return;
 }
 
-void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
+void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){
     switch (instruccion->codigo_instruccion)
     {
     case OP_CREATE:
-        ejecutar_create(instruccion, pid);
+        ejecutar_create(instruccion, pid, file);
         break;
     case OP_TRUNCATE:
-        ejecutar_truncate(instruccion, pid);
+        ejecutar_truncate(instruccion, pid, file);
         break;
     case OP_WRITE:
-        ejecutar_write(instruccion, pid);
+        ejecutar_write(instruccion, pid, file);
         break;
     case OP_READ:
-        ejecutar_read(instruccion, pid, pc);
+        ejecutar_read(instruccion, pid, pc, file);
         break;
     case OP_TAG:
-        ejecutar_tag(instruccion, pid);
+        ejecutar_tag(instruccion, pid, file);
         break;
     case OP_COMMIT:
-        ejecutar_commit(instruccion, pid);
+        ejecutar_commit(instruccion, pid, file);
         break;
     case OP_FLUSH:
-        ejecutar_flush(instruccion, pid);
+        ejecutar_flush(instruccion, pid, file);
         break;
     case OP_DELETE:
-        ejecutar_delete(instruccion, pid);
+        ejecutar_delete(instruccion, pid, file);
         break;
     case OP_END:
         ejecutar_end(pid, pc);
@@ -257,7 +258,7 @@ t_file_tag* separar_en_file_y_tag(char *inst){
 
 // Implementación de cada instrucción
 
-void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
+void ejecutar_create(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_CREATE);
     
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
@@ -270,7 +271,7 @@ void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
     free(paquete);
 }
 
-void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
+void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_TRUNCATE);
     
     uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[1]);
@@ -285,7 +286,77 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
     free(paquete);
 }
 
-void ejecutar_write(t_instruccion* instruccion, uint32_t pid){
+
+void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
+    uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis;
+    char* contenido_a_escribir;
+
+    nro_pag = instruccion->parametro[1]/tam_pagina;
+    offset = instruccion->parametro[1]%tam_pagina;
+    len_contenido = strlen(instruccion->parametro[2]);
+    
+    cant_chars_primera_pag = tam_pagina - offset;
+    cant_iteraciones = (len_contenido - cant_chars_primera_pag)/tam_pagina + 1;
+    
+    // Ver si existe la talba de página
+    if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
+
+    for (uint32_t i = 0; i < cant_iteraciones; i++){
+        // Ver si la página esta presente
+        // Interpretamos que la páginas estan contiguas en Storage
+        if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido);
+
+        if (i == 0){
+            dir_fis = frame_elegido * tam_pagina + offset;
+            memcpy(contenido_a_escribir, instruccion->parametro[2], sizeof(cant_chars_primera_pag));
+            cant_contenido_leido += cant_chars_primera_pag;
+
+        } else {
+            dir_fis = frame_elegido * tam_pagina;
+
+            i + 1 == cant_iteraciones 
+            ? memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_leido, sizeof(len_contenido - cant_contenido_leido))
+            : memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_leido, sizeof(tam_pagina));
+            
+            cant_contenido_leido += tam_pagina;
+        }
+
+        escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
+
+    }
+
+}
+
+void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
+
+    // Veo si tengo un frame libre
+    if(*frame_elegido = buscar_frame_libre() == -1) {
+        // No tengo frame libre, elijo uno para reemplazar
+        *frame_elegido = ejecutar_algoritmo_reemplazo();
+        if(esta_frame_modificado(*frame_elegido)) volcar_pagina_a_storage(*frame_elegido);
+    }
+
+    // Pedir contenido a storage
+    pedir_contenido_a_storage(nro_pag, pid);
+    wait(&sem_contenido_pagina);
+}
+
+void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid){
+    t_paquete* paquete = crear_paquete(CONTENIDO_PAGINA);
+
+    t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
+
+    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_storage);
+    free(paquete);
+}
+
+uint32_t calcular_dir_fis(uint32_t ){
+
+}
+
+
     //t_paquete* paquete = crear_paquete(OP_WRITE);
 
     //uint32_t direccion_base = (uint32_t) atoi(instruccion->parametro[1]);
@@ -299,9 +370,10 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid){
 
     //enviar_paquete(paquete, socket_storage);
     //free(paquete);
-}
 
-void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
+void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
+
+
     //t_paquete* paquete = crear_paquete(OP_READ);
 
     //uint32_t direccion_base = atoi(instruccion->parametro[1]);
@@ -319,7 +391,7 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
     //free(paquete);
 }
 
-void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
+void ejecutar_tag(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_TAG);
 
     t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
@@ -338,7 +410,7 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
     free(paquete);
 }
 
-void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
+void ejecutar_commit(t_instruccion* instruccion, uint32_t pid, char* file) {
     // Primero, se debe hacer un FLUSH 
     ejecutar_flush(instruccion, pid);
 
@@ -354,7 +426,7 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
     free(paquete);
 }
 
-void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
+void ejecutar_flush(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_FLUSH);
     
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
@@ -369,7 +441,7 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     free(paquete);
 }
 
-void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
+void ejecutar_delete(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_DELETE);
 
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);

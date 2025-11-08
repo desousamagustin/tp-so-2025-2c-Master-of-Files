@@ -9,6 +9,7 @@ void* atender_storage(void* socket_st) {
         t_list* args_respuesta = recibir_paquete(socket_storage);
 
         switch(op){
+            
             case OP_CREATE:{
 
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);

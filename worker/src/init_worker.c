@@ -85,6 +85,7 @@ bool init_memoria_interna(uint32_t tam_pagina) {
 void iniciar_semaforos(){
     sem_init(&sem_ejecutar_query, 0, 0);
     sem_init(&sem_seguir_ejecucion, 0, 0);
+    sem_init(&sem_contenido_pagina, 0, 0);
 }
 
 void init_worker(char* config,uint32_t tam_pagina) {
