@@ -70,6 +70,8 @@ extern char* contenido_de_pagina;
 extern sem_t sem_ejecutar_query;
 extern sem_t sem_seguir_ejecucion;
 extern sem_t sem_contenido_pagina;
+extern sem_t sem_handshake_storage;
+extern sem_t sem_handshake_master;
 extern pthread_mutex_t mutex_instrucciones;
 extern pthread_mutex_t mutex_tablas_paginas;
 extern pthread_mutex_t mutex_desalojo_query;

@@ -19,6 +19,8 @@ char* contenido_de_pagina;
 sem_t sem_ejecutar_query;
 sem_t sem_seguir_ejecucion;
 sem_t sem_contenido_pagina;
+sem_t sem_handshake_storage;
+sem_t sem_handshake_master;
 pthread_mutex_t mutex_desalojo_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;

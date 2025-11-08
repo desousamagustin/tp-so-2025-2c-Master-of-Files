@@ -2,6 +2,9 @@
 
 void* atender_storage(void* socket_st) {
     int socket_storage = *(int *)socket_st;
+    
+    // Espero a que este hecho el handshake
+    sem_wait(&sem_handshake_storage);
 
     contenido_de_pagina = malloc(tam_pagina);
 

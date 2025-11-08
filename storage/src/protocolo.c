@@ -23,11 +23,6 @@ void atender_worker(int sock)
         log_error(logger_storage, "Handshake inesperado: %d", handshake);
         return;
     }
-    op_code handshake_ok = HANDSHAKE_OK;
-    send(sock, &handshake_ok, sizeof(op_code), 0);
-    
-    // Recibir id de Worker
-    char* id_worker = recibir_id_worker(sock);
 
     // handshake + BLOCK_SIZE 
     t_paquete* phs = crear_paquete(HANDSHAKE_OK);
@@ -35,6 +30,10 @@ void atender_worker(int sock)
     agregar_a_paquete(phs, &bs, sizeof(bs));
     enviar_paquete(phs, sock);
     eliminar_paquete(phs);
+
+    // Recibir id de Worker
+    char* id_worker = recibir_id_worker(sock);
+    log_info(logger_storage, "El valor del id worker es: %s", id_worker);
 
     // ===== Loop de atender conexion a worker =====
     while (1) {
