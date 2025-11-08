@@ -12,12 +12,29 @@ void crear_tabla_paginas(t_solicitud_query* query) {
     return;
 }
 
-bool existe_tabla_paginas(uint32_t pid){
+bool existe_tabla_paginas(uint32_t id) {
+    t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
+    t_tabla_paginas *tp;
 
+    while (list_iterator_has_next(i_tps)) {
+        tp = list_iterator_next(i_tps);
+
+        if (tp->pid == id) {
+            list_iterator_destroy(i_tps);
+            return 1;
+        }
+            
+    }
+
+    list_iterator_destroy(i_tps);
+    return 0;
 }
 
-bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
-
+bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido) {
+    if(frames[*frame_elegido].pagina->bit_uso == 1)
+        return 1;
+    
+    return 0;
 }
 
 void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char* file_tag){
@@ -39,13 +56,58 @@ bool escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_
 }
 
 uint32_t buscar_frame_libre(){
+    int frame = -1;
+    
+    for(int i = 0; i < cantidad_frames; i++) {
+        if(frames[i].libre == 1)
+            return frames[i].numero;
+    }
+
+    return frame;
+}
+
+bool esta_modificada(uint32_t frame_elegido) {
+    if(frames[frame_elegido].pagina->bit_modificado == 1)
+        return 1;
+    return 0;
+}
+
+void solicitar_pagina_storage() {
 
 }
 
-uint32_t ejecutar_algoritmo_reemplazo(){
+void modificar_bits() {
+    
+}
+
+uint32_t ejecutar_algoritmo_reemplazo() {
+    char* algoritmo;
+    int frame_elegido = -1;
+
+    strcpy(algoritmo,config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO"));
+
+    if(strcmp(algoritmo,"LRU"))
+        frame_elegido = buscar_frame_victima_lru();
+
+    else if(strcmp(algoritmo,"CLOCKM"))
+        frame_elegido = buscar_frame_victima_clockm();
+
+    bool rta = esta_modificada(frame_elegido);
+
+    if(rta)
+        ejecutar_flush();
+    
+    modificar_bits();
+    solicitar_pagina_storage();
+    // ver qué devuelvo
 
 }
 
 bool esta_frame_modificado(uint32_t frame_elegido){
+    t_frame* frame;// = frames[frame_elegido];
     
+    if(frame->pagina->bit_modificado == 1)
+        return 1;
+    
+    return 0;
 }

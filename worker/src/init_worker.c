@@ -55,7 +55,14 @@ bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
 
     cantidad_frames = tam_memoria / tam_pagina;
     
-    frames = calloc(cantidad_frames,sizeof(t_frame));
+    frames = malloc(cantidad_frames*sizeof(t_frame));
+
+    for(int i = 0;i < cantidad_frames;i++) {
+        frames[i].pid = -1;
+        frames[i].libre = 1;
+        frames[i].numero = i;
+        frames[i].pagina = NULL;
+    }
 
     if(frames == NULL)
         return 0;
