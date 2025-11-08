@@ -31,8 +31,34 @@ bool existe_tabla_paginas(uint32_t id) {
 }
 
 bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido) {
-    if(frames[*frame_elegido].pagina->bit_presente == 1)
-        return 1;
+    t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
+    t_tabla_paginas *tp;
+
+    while (list_iterator_has_next(i_tps)) {
+        tp = list_iterator_next(i_tps);
+
+        if (tp->pid == pid) {
+            t_list_iterator *i_paginas = list_iterator_create(tp->paginas);
+            t_pagina *pagina;
+
+            while (list_iterator_has_next(i_paginas)) {
+                pagina = list_iterator_next(i_paginas);
+
+                if ((pagina->nro == nro_pag) && (pagina->bit_presente == 1)) {
+                    *frame_elegido = pagina->frame;
+                    list_iterator_destroy(i_paginas);
+                    list_iterator_destroy(i_tps);
+
+                    return 1;
+                }
+            }
+
+            list_iterator_destroy(i_paginas);
+            break;
+        }
+    }
+    
+    list_iterator_destroy(i_tps);
     
     return 0;
 }
@@ -42,7 +68,7 @@ void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char
     // Veo si tengo un frame libre
     if(((*frame_elegido) = buscar_frame_libre()) == -1) {
         // No tengo frame libre, elijo uno para reemplazar
-        (*frame_elegido) = ejecutar_algoritmo_reemplazo(pid,nro_pag);
+        (*frame_elegido) = ejecutar_algoritmo_reemplazo(pid,nro_pag,file_tag);
         if(esta_modificada(*frame_elegido)) volcar_pagina_a_storage(*frame_elegido);
     }
 
@@ -108,15 +134,20 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
     }
     
     list_iterator_destroy(i_tps);
-    return 0;
 
     // Actualizar los bits del frame elegido
     frames[nro_frame].libre = 1;
     frames[nro_frame].pagina = NULL;
+
+    // Para el log obligatorio
+    t_file_tag* file_tag = separar_en_file_y_tag();
+    log_info(logger_worker,"## Query <%d>: Se libera el marco: <%d> pertenenciente al - File:<%s> - Tag: <%s>",nro_frame,file_tag->file,file_tag->tag);
+    free(file_tag);
+    
     return;
 }
 
-uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
+uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina,char* file_tag) {
     char* algoritmo;
     int frame_elegido = -1;
     bool modificada;

@@ -3,6 +3,7 @@
 // VARIABLES
 int socket_storage;
 int socket_master;
+uint32_t tamanio_pagina = 128;
 bool desalojo_query = 0;
 t_log* logger_worker;
 t_config* config_worker;

@@ -267,6 +267,9 @@ void desalojar_query(uint32_t pid, uint32_t pc){
     agregar_a_paquete(paquete, pc, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_master);
+
+    log_info(logger_worker,"## Query <%d>: Desalojada por pedido del Master",pid);
+
     free(paquete);
 }
 
@@ -313,12 +316,12 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
     char* contenido_a_escribir;
 
     dir_log = (uint32_t) atoi(instruccion->parametro[1]);
-    nro_pag = dir_log/tam_pagina;
-    offset = dir_log%tam_pagina;
+    nro_pag = dir_log/tamanio_pagina;
+    offset = dir_log%tamanio_pagina;
     len_contenido = strlen(instruccion->parametro[2]);
     
-    cant_chars_primera_pag = tam_pagina - offset;
-    cant_iteraciones = (len_contenido - cant_chars_primera_pag)/tam_pagina + 1;
+    cant_chars_primera_pag = tamanio_pagina - offset;
+    cant_iteraciones = (len_contenido - cant_chars_primera_pag)/tamanio_pagina + 1;
     
     // Ver si existe la tabla de páginas
     if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
@@ -329,18 +332,18 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
         if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
 
         if (i == 0){
-            dir_fis = frame_elegido * tam_pagina + offset;
+            dir_fis = frame_elegido * tamanio_pagina + offset;
             memcpy(contenido_a_escribir, instruccion->parametro[2], sizeof(cant_chars_primera_pag));
             cant_contenido_escrito += cant_chars_primera_pag;
 
         } else {
-            dir_fis = frame_elegido * tam_pagina;
+            dir_fis = frame_elegido * tamanio_pagina;
 
             i + 1 == cant_iteraciones 
             ? memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(len_contenido - cant_contenido_escrito))
-            : memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(tam_pagina));
+            : memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(tamanio_pagina));
             
-            cant_contenido_escrito += tam_pagina;
+            cant_contenido_escrito += tamanio_pagina;
         }
 
         escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
@@ -373,11 +376,11 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
 
     dir_log = (uint32_t) atoi(instruccion->parametro[1]);
     tamanio = (uint32_t) atoi(instruccion->parametro[1]);
-    nro_pag = dir_log/tam_pagina;
-    offset = dir_log%tam_pagina;
+    nro_pag = dir_log/tamanio_pagina;
+    offset = dir_log%tamanio_pagina;
     
-    cant_chars_primera_pag = tam_pagina - offset;
-    cant_iteraciones = (tamanio - cant_chars_primera_pag)/tam_pagina + 1;
+    cant_chars_primera_pag = tamanio_pagina - offset;
+    cant_iteraciones = (tamanio - cant_chars_primera_pag)/tamanio_pagina + 1;
     
     // Ver si existe la talba de página
     if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
@@ -388,12 +391,12 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
         if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
 
         if (i == 0){
-            dir_fis = frame_elegido * tam_pagina + offset;
+            dir_fis = frame_elegido * tamanio_pagina + offset;
             cant_contenido_leido += cant_chars_primera_pag;
 
         } else {
-            dir_fis = frame_elegido * tam_pagina;
-            cant_contenido_leido += tam_pagina;
+            dir_fis = frame_elegido * tamanio_pagina;
+            cant_contenido_leido += tamanio_pagina;
         }
 
         leer_contenido_en_frame(file, contenido_leido, dir_fis);

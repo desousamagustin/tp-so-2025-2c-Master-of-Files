@@ -5,8 +5,6 @@ int main(int argc, char* argv[]) {
     
     char* id_worker = "nro1"; //atoi(argv[2]); // ID del Worker
 
-    uint32_t tamanio_pagina = 128;
-
     //if(argc < 3) {
         //log_error(logger_worker,"Parámetros insuficientes. Finalizando Worker...");
         //return EXIT_FAILURE;
