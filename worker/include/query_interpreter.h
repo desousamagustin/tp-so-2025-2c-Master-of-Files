@@ -14,6 +14,15 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc,
 void resetear_variables();
 void desalojar_query(uint32_t pid, uint32_t pc);
 t_file_tag* separar_en_file_y_tag(char *inst);
+void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char* file_tag);
+void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag);
+bool existe_tabla_paginas(uint32_t pid);
+bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido);
+bool escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis);
+uint32_t buscar_frame_libre();
+uint32_t ejecutar_algoritmo_reemplazo();
+bool esta_frame_modificado(uint32_t frame_elegido);
+void volcar_pagina_a_storage(uint32_t frame_elegido);
 
 // Instrucciones
 void ejecutar_create(t_instruccion* instruccion, uint32_t pid, char* file);
