@@ -20,6 +20,7 @@ typedef struct {
 }t_solicitud_query;
 
 typedef struct {
+    uint32_t pid;
     uint32_t nro_instruccion;
     op_code codigo_instruccion;
     char* parametro[3];

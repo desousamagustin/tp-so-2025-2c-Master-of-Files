@@ -8,6 +8,10 @@ void* ciclo_de_ejecucion(){
         uint32_t pid = query_en_ejecucion->pid;
         uint32_t pc = query_en_ejecucion->pc;
         char* file = query_en_ejecucion->file;
+        int i = 0;
+
+        // Paso a una lista las instrucciones de la query
+        leer_instrucciones_query(query_en_ejecucion);
         
         // Reseteo variables
         resetear_variables();
@@ -16,7 +20,7 @@ void* ciclo_de_ejecucion(){
 
             // Ejecuto próxima instrucción de la lista
             pthread_mutex_lock(&mutex_instrucciones);
-            t_instruccion* proxima_instruccion = list_get(instrucciones_queries, 0);
+            t_instruccion* proxima_instruccion = list_get(instrucciones_queries,i);
             pthread_mutex_unlock(&mutex_instrucciones);
 
             ejecutar_instruccion(proxima_instruccion, pid, pc, file);
@@ -26,6 +30,7 @@ void* ciclo_de_ejecucion(){
 
             // Aumento PC
             pc++;
+            i++;
         }
 
         // Check si hay desalojo sin que haya sido exit la última inst que ejecutó. 
@@ -58,6 +63,27 @@ void crear_tabla_paginas(t_solicitud_query* query) {
     return;
 }
 
+void borrar_instrucciones_query(uint32_t pid) {
+    t_list_iterator *i_instrucciones = list_iterator_create(instrucciones_queries);
+    t_instruccion *instruccion;
+    int i = 0;
+
+    while (list_iterator_has_next(i_instrucciones)) {
+        instruccion = list_iterator_next(i_instrucciones);
+
+        if (instruccion->pid == pid) {
+            list_iterator_remove(i_instrucciones);
+            free(instruccion);
+            i++;
+        }
+    }
+
+    list_iterator_destroy(i_instrucciones);
+    log_info(logger_worker,"Instrucciones eliminadas: %d",i);
+
+    return; 
+}
+
 void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     char *base_path = "src/queries/";
     char *nombre_archivo = solicitud_query->file;
@@ -81,6 +107,10 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     }
 
     char line[LONGITUD_MAX_LINEA];
+
+    // Me paro en la línea que coincida con el pc para así, al leer instrucciones, solo levanto las necesarias y no siempre todas (en caso de desalojo)
+    for(int i = 0; i < query_en_ejecucion->pc; i++)
+        fgets(line, sizeof(line), file);
 
     // Leo el archivo línea por línea
     while (fgets(line, sizeof(line), file) != NULL)
@@ -238,6 +268,9 @@ void resetear_variables(){
 void desalojar_query(uint32_t pid, uint32_t pc){
     // Primero, hay que hacer un flush de todos los File:Tag modificados)
 
+    // Elimino todas las instrucciones que están en la lista instrucciones_queries
+    borrar_instrucciones_query(pid);
+
     // Avisar a master de que terminó la query
     t_paquete* paquete = crear_paquete(DESALOJAR_QUERY);
 
@@ -291,8 +324,8 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
     uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis;
     char* contenido_a_escribir;
 
-    nro_pag = instruccion->parametro[1]/tam_pagina;
-    offset = instruccion->parametro[1]%tam_pagina;
+    nro_pag = atoi(instruccion->parametro[1]) / tam_pagina;
+    offset = atoi(instruccion->parametro[1]) % tam_pagina;
     len_contenido = strlen(instruccion->parametro[2]);
     
     cant_chars_primera_pag = tam_pagina - offset;
@@ -344,7 +377,7 @@ void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid){
     t_paquete* paquete = crear_paquete(CONTENIDO_PAGINA);
 
-    t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
+    //t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(pid));
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
@@ -412,7 +445,7 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid, char* file) {
 
 void ejecutar_commit(t_instruccion* instruccion, uint32_t pid, char* file) {
     // Primero, se debe hacer un FLUSH 
-    ejecutar_flush(instruccion, pid);
+    //ejecutar_flush(instruccion, pid);
 
     t_paquete* paquete = crear_paquete(OP_COMMIT);
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
