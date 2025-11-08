@@ -323,8 +323,10 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
         }
 
         escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
-
     }
+
+    // Sigo ejecución
+    sem_post(&sem_seguir_ejecucion);
 
 }
 
@@ -352,7 +354,7 @@ void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char
 
     // Pedir contenido a storage
     pedir_contenido_a_storage(nro_pag, pid, file_tag);
-    // wait(&sem_contenido_pagina);
+    sem_wait(&sem_contenido_pagina);
 }
 
 uint32_t buscar_frame_libre(){
@@ -372,7 +374,7 @@ void volcar_pagina_a_storage(uint32_t frame_elegido){
 }
 
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
-    t_paquete* paquete = crear_paquete(CONTENIDO_PAGINA);
+    t_paquete* paquete = crear_paquete(OP_READ);
 
     t_file_tag *file_tag_src = separar_en_file_y_tag(file_tag);
 
@@ -381,20 +383,6 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
     enviar_paquete(paquete, socket_storage);
     free(paquete);
 }
-
-    //t_paquete* paquete = crear_paquete(OP_WRITE);
-
-    //uint32_t direccion_base = (uint32_t) atoi(instruccion->parametro[1]);
-    //t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
-
-    //agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    //agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
-    //agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
-    //agregar_a_paquete(paquete, &direccion_base, sizeof(uint32_t));
-    //agregar_a_paquete(paquete, instruccion->parametro[2], strlen(instruccion->parametro[0]) + 1);
-
-    //enviar_paquete(paquete, socket_storage);
-    //free(paquete);
 
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
 
@@ -434,21 +422,8 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
     // Enviar contenido a Master
     enviar_contenido_a_master(pid, instruccion, contenido_leido);
 
-    //t_paquete* paquete = crear_paquete(OP_READ);
-
-    //uint32_t direccion_base = atoi(instruccion->parametro[1]);
-    //uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[2]);
-
-    //t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
-
-    //agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    //agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
-    //agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
-    //agregar_a_paquete(paquete, &direccion_base, sizeof(uint32_t));
-    //agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
-
-    //enviar_paquete(paquete, socket_storage);
-    //free(paquete);
+    // Sigo ejecución
+    sem_post(&sem_seguir_ejecucion);
 }
 
 void leer_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){

@@ -64,6 +64,7 @@ extern bool desalojo_query;
 extern bool exit_query;
 extern t_solicitud_query* query_en_ejecucion;
 extern uint32_t tam_pagina;
+extern char* contenido_de_pagina;
 
 // SEMÁFOROS
 extern sem_t sem_ejecutar_query;

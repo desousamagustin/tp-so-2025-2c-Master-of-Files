@@ -13,6 +13,7 @@ void* memoria_interna;
 bool exit_query = 0;
 t_solicitud_query* query_en_ejecucion;
 uint32_t tam_pagina;
+char* contenido_de_pagina;
 
 // SEMÁFOROS
 sem_t sem_ejecutar_query;
