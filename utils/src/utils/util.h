@@ -50,7 +50,8 @@ typedef  enum
     OP_FLUSH    = 17,
     OP_END,
     OP_UNKNOWN,
-    CONTENIDO_PAGINA
+    CONTENIDO_PAGINA,
+    CONTENIDO_READ
 
 } op_code; 
 

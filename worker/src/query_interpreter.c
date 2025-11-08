@@ -296,7 +296,7 @@ void ejecutar_create(t_instruccion* instruccion, uint32_t pid, char* file) {
     
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
 
@@ -310,7 +310,7 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[1]);
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
     agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
@@ -321,7 +321,7 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
 
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
-    uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis, dir_log;
+    uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_escrito, dir_fis, dir_log;
     char* contenido_a_escribir;
 
     dir_log = (uint32_t) atoi(instruccion->parametro[1]);
@@ -343,16 +343,16 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
         if (i == 0){
             dir_fis = frame_elegido * tam_pagina + offset;
             memcpy(contenido_a_escribir, instruccion->parametro[2], sizeof(cant_chars_primera_pag));
-            cant_contenido_leido += cant_chars_primera_pag;
+            cant_contenido_escrito += cant_chars_primera_pag;
 
         } else {
             dir_fis = frame_elegido * tam_pagina;
 
             i + 1 == cant_iteraciones 
-            ? memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_leido, sizeof(len_contenido - cant_contenido_leido))
-            : memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_leido, sizeof(tam_pagina));
+            ? memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(len_contenido - cant_contenido_escrito))
+            : memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(tam_pagina));
             
-            cant_contenido_leido += tam_pagina;
+            cant_contenido_escrito += tam_pagina;
         }
 
         escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
@@ -369,7 +369,7 @@ bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
 
 }
 
-bool escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){
+void escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){
 
 }
 
@@ -409,7 +409,7 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
 
     t_file_tag *file_tag_src = separar_en_file_y_tag(file_tag);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
     enviar_paquete(paquete, socket_storage);
     free(paquete);
@@ -420,7 +420,7 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
     //uint32_t direccion_base = (uint32_t) atoi(instruccion->parametro[1]);
     //t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    //agregar_a_paquete(paquete, &pid, sizeof(pid));
+    //agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     //agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
     //agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
     //agregar_a_paquete(paquete, &direccion_base, sizeof(uint32_t));
@@ -431,6 +431,41 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
 
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
 
+    uint32_t nro_pag, offset, frame_elegido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis, dir_log, tamanio;
+    char* contenido_leido;
+
+    dir_log = (uint32_t) atoi(instruccion->parametro[1]);
+    tamanio = (uint32_t) atoi(instruccion->parametro[1]);
+    nro_pag = dir_log/tam_pagina;
+    offset = dir_log%tam_pagina;
+    
+    cant_chars_primera_pag = tam_pagina - offset;
+    cant_iteraciones = (tamanio - cant_chars_primera_pag)/tam_pagina + 1;
+    
+    // Ver si existe la talba de página
+    if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
+
+    for (uint32_t i = 0; i < cant_iteraciones; i++){
+        // Ver si la página esta presente
+        // Interpretamos que la páginas estan contiguas en Storage
+        if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
+
+        if (i == 0){
+            dir_fis = frame_elegido * tam_pagina + offset;
+            cant_contenido_leido += cant_chars_primera_pag;
+
+        } else {
+            dir_fis = frame_elegido * tam_pagina;
+            cant_contenido_leido += tam_pagina;
+        }
+
+        leer_contenido_en_frame(file, contenido_leido, dir_fis);
+    }
+
+    // Mostrar contenido leido en log obligatorio
+
+    // Enviar contenido a Master
+    enviar_contenido_a_master(pid, instruccion, contenido_leido);
 
     //t_paquete* paquete = crear_paquete(OP_READ);
 
@@ -439,7 +474,7 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
 
     //t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    //agregar_a_paquete(paquete, &pid, sizeof(pid));
+    //agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     //agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
     //agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
     //agregar_a_paquete(paquete, &direccion_base, sizeof(uint32_t));
@@ -449,18 +484,36 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
     //free(paquete);
 }
 
+void leer_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){
+
+}
+
+void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido){
+    t_paquete* paquete = crear_paquete(LECTURA_ARCHIVO);
+
+    t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
+
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
+    agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
+    agregar_a_paquete(paquete, contenido_leido, strlen(contenido_leido)+1);
+
+    enviar_paquete(paquete, socket_master);
+    free(paquete);
+}
+
 void ejecutar_tag(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_TAG);
 
     t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
     agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
 
     t_file_tag *file_tag_dest = separar_en_file_y_tag(instruccion->parametro[1]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag_dest->file, strlen(file_tag_dest->file) + 1);
     agregar_a_paquete(paquete, file_tag_dest->tag, strlen(file_tag_dest->tag) + 1);
 
@@ -475,7 +528,7 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid, char* file) {
     t_paquete* paquete = crear_paquete(OP_COMMIT);
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
     enviar_paquete(paquete, socket_storage);
@@ -489,7 +542,7 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid, char* file) {
     
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
 
@@ -504,7 +557,7 @@ void ejecutar_delete(t_instruccion* instruccion, uint32_t pid, char* file) {
 
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(pid));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
 

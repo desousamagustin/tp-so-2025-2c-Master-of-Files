@@ -18,11 +18,13 @@ void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag);
 bool existe_tabla_paginas(uint32_t pid);
 bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido);
-bool escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis);
+void escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis);
 uint32_t buscar_frame_libre();
 uint32_t ejecutar_algoritmo_reemplazo();
 bool esta_frame_modificado(uint32_t frame_elegido);
 void volcar_pagina_a_storage(uint32_t frame_elegido);
+void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido);
+void leer_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis);
 
 // Instrucciones
 void ejecutar_create(t_instruccion* instruccion, uint32_t pid, char* file);
