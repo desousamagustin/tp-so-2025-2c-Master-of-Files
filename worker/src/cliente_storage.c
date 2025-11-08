@@ -2,6 +2,11 @@
 
 void* atender_storage(void* socket_st) {
     int socket_storage = *(int *)socket_st;
+    
+    // Espero a que este hecho el handshake
+    sem_wait(&sem_handshake_storage);
+
+    contenido_de_pagina = malloc(tam_pagina);
 
     while (1){
         
@@ -67,11 +72,10 @@ void* atender_storage(void* socket_st) {
             case OP_READ:{
 
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
-                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP READ a Storage");
-                char* contenido_leido = *(char*) list_get(args_respuesta, 1);
-                // Enviar info a master
+                if (status != 0) log_error(logger_worker, "Hubo un error al momento de solicitar OP READ a Storage");
+                contenido_de_pagina = *(char*) list_get(args_respuesta, 1);
 
-                sem_post(&sem_seguir_ejecucion);
+                sem_post(&sem_contenido_pagina);
                 free(args_respuesta);
                 break;
 

@@ -5,6 +5,9 @@ void* atender_master(void* socket_m) {
     int socket_master = *(int *)socket_m;
     // free(socket_m);
 
+    // Espero a que este hecho el handshake
+    sem_wait(&sem_handshake_master);
+
     while(1) {
         int cod_op = recibir_operacion(socket_master);
         
