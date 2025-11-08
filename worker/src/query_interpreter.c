@@ -320,12 +320,12 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
     cant_chars_primera_pag = tam_pagina - offset;
     cant_iteraciones = (len_contenido - cant_chars_primera_pag)/tam_pagina + 1;
     
-    // Ver si existe la talba de página
+    // Ver si existe la tabla de páginas
     if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
 
     for (uint32_t i = 0; i < cant_iteraciones; i++){
         // Ver si la página esta presente
-        // Interpretamos que la páginas estan contiguas en Storage
+        // Interpretamos que las páginas están contiguas en Storage
         if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
 
         if (i == 0){

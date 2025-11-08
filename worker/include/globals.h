@@ -32,8 +32,9 @@ typedef struct {
 } t_query_en_ejecucion;
 
 typedef struct {
+    uint32_t nro;
     uint32_t frame;
-    uint32_t bit_validez;
+    uint32_t bit_presente;
     uint32_t bit_uso;
     uint32_t bit_modificado;
     long timestamp_ultimo_uso;

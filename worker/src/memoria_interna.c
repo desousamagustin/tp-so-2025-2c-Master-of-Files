@@ -1,8 +1,8 @@
 #include "../include/memoria_interna.h"
 
-void crear_tabla_paginas(t_solicitud_query* query) {
+void crear_tabla_paginas(uint32_t pid) {
     t_tabla_paginas* tabla = malloc(sizeof(t_tabla_paginas));
-    tabla->pid = query->pid;
+    tabla->pid = pid;
     tabla->paginas = list_create();
 
     pthread_mutex_lock(&mutex_tablas_paginas);
@@ -31,7 +31,7 @@ bool existe_tabla_paginas(uint32_t id) {
 }
 
 bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido) {
-    if(frames[*frame_elegido].pagina->bit_uso == 1)
+    if(frames[*frame_elegido].pagina->bit_presente == 1)
         return 1;
     
     return 0;
@@ -40,10 +40,10 @@ bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido) {
 void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char* file_tag){
 
     // Veo si tengo un frame libre
-    if(*frame_elegido = buscar_frame_libre() == -1) {
+    if(((*frame_elegido) = buscar_frame_libre()) == -1) {
         // No tengo frame libre, elijo uno para reemplazar
-        *frame_elegido = ejecutar_algoritmo_reemplazo();
-        if(esta_frame_modificado(*frame_elegido)) volcar_pagina_a_storage(*frame_elegido);
+        (*frame_elegido) = ejecutar_algoritmo_reemplazo(pid,nro_pag);
+        if(esta_modificada(*frame_elegido)) volcar_pagina_a_storage(*frame_elegido);
     }
 
     // Pedir contenido a storage
@@ -66,8 +66,8 @@ uint32_t buscar_frame_libre(){
     return frame;
 }
 
-bool esta_modificada(uint32_t frame_elegido) {
-    if(frames[frame_elegido].pagina->bit_modificado == 1)
+bool esta_modificada(uint32_t* frame_elegido) {
+    if(frames[*frame_elegido].pagina->bit_modificado == 1)
         return 1;
     return 0;
 }
@@ -76,13 +76,50 @@ void solicitar_pagina_storage() {
 
 }
 
-void modificar_bits() {
+void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
+    // Actualizo tabla de páginas anterior
+
+    // Actualizo tabla de páginas nueva
+    t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
+    t_tabla_paginas *tp;
+
+    while (list_iterator_has_next(i_tps)) {
+        tp = list_iterator_next(i_tps);
+
+        if (tp->pid == pid) {
+            t_list_iterator *i_paginas = list_iterator_create(tp->paginas);
+            t_pagina *pagina;
+
+            while (list_iterator_has_next(i_paginas)) {
+                pagina = list_iterator_next(i_paginas);
+
+                if (pagina->nro == nro_pagina) {
+                    pagina->bit_modificado = 0;
+                    pagina->bit_uso = 1;
+                    pagina->frame = nro_frame;
+                    pagina->bit_presente = 1;
+                    break;
+                }
+            }
+
+            list_iterator_destroy(i_paginas);
+            break;
+        }
+    }
     
+    list_iterator_destroy(i_tps);
+    return 0;
+
+    // Actualizar los bits del frame elegido
+    frames[nro_frame].libre = 1;
+    frames[nro_frame].pagina = NULL;
+    return;
 }
 
-uint32_t ejecutar_algoritmo_reemplazo() {
+uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
     char* algoritmo;
     int frame_elegido = -1;
+    bool modificada;
 
     strcpy(algoritmo,config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO"));
 
@@ -92,22 +129,9 @@ uint32_t ejecutar_algoritmo_reemplazo() {
     else if(strcmp(algoritmo,"CLOCKM"))
         frame_elegido = buscar_frame_victima_clockm();
 
-    bool rta = esta_modificada(frame_elegido);
-
-    if(rta)
+    if(modificada = esta_modificada(frame_elegido))
         ejecutar_flush();
     
-    modificar_bits();
+    modificar_bits(frame_elegido,pid,nro_pagina);
     solicitar_pagina_storage();
-    // ver qué devuelvo
-
-}
-
-bool esta_frame_modificado(uint32_t frame_elegido){
-    t_frame* frame;// = frames[frame_elegido];
-    
-    if(frame->pagina->bit_modificado == 1)
-        return 1;
-    
-    return 0;
 }
