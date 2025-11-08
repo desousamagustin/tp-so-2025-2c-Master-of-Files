@@ -51,17 +51,6 @@ t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
     return solicitud_query;
 }
 
-void crear_tabla_paginas(t_solicitud_query* query) {
-    t_tabla_paginas* tabla = malloc(sizeof(t_tabla_paginas));
-    tabla->pid = query->pid;
-    tabla->paginas = list_create();
-
-    pthread_mutex_lock(&mutex_tablas_paginas);
-    list_add(tablas_paginas,tabla);
-    pthread_mutex_unlock(&mutex_tablas_paginas);
-    
-    return;
-}
 
 void borrar_instrucciones_query(uint32_t pid) {
     t_list_iterator *i_instrucciones = list_iterator_create(instrucciones_queries);
@@ -319,7 +308,6 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
     uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_escrito, dir_fis, dir_log;
     char* contenido_a_escribir;
@@ -361,45 +349,6 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
     // Sigo ejecución
     sem_post(&sem_seguir_ejecucion);
 
-}
-
-bool existe_tabla_paginas(uint32_t pid){
-
-}
-
-bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido){
-
-}
-
-void escribir_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){
-
-}
-
-
-void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char* file_tag){
-
-    // Veo si tengo un frame libre
-    if(*frame_elegido = buscar_frame_libre() == -1) {
-        // No tengo frame libre, elijo uno para reemplazar
-        *frame_elegido = ejecutar_algoritmo_reemplazo();
-        if(esta_frame_modificado(*frame_elegido)) volcar_pagina_a_storage(*frame_elegido);
-    }
-
-    // Pedir contenido a storage
-    pedir_contenido_a_storage(nro_pag, pid, file_tag);
-    sem_wait(&sem_contenido_pagina);
-}
-
-uint32_t buscar_frame_libre(){
-
-}
-
-uint32_t ejecutar_algoritmo_reemplazo(){
-
-}
-
-bool esta_frame_modificado(uint32_t frame_elegido){
-    
 }
 
 void volcar_pagina_a_storage(uint32_t frame_elegido){
