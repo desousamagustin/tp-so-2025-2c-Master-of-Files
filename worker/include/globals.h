@@ -20,6 +20,7 @@ typedef struct {
 }t_solicitud_query;
 
 typedef struct {
+    uint32_t pid;
     uint32_t nro_instruccion;
     op_code codigo_instruccion;
     char* parametro[3];
@@ -31,8 +32,9 @@ typedef struct {
 } t_query_en_ejecucion;
 
 typedef struct {
+    uint32_t nro;
     uint32_t frame;
-    uint32_t bit_validez;
+    uint32_t bit_presente;
     uint32_t bit_uso;
     uint32_t bit_modificado;
     long timestamp_ultimo_uso;
@@ -58,6 +60,7 @@ typedef struct {
 // VARIABLES GLOBALES
 extern int socket_storage;
 extern int socket_master;
+extern uint32_t tamanio_pagina;;
 extern t_log* logger_worker;
 extern t_config* config_worker;
 extern t_list* instrucciones_queries;
@@ -69,10 +72,15 @@ extern bool desalojo_query;
 extern bool exit_query;
 extern t_solicitud_query* query_en_ejecucion;
 extern int puntero_clock;
+extern uint32_t tam_pagina;
+extern char* contenido_de_pagina;
 
 // SEMÁFOROS
 extern sem_t sem_ejecutar_query;
 extern sem_t sem_seguir_ejecucion;
+extern sem_t sem_contenido_pagina;
+extern sem_t sem_handshake_storage;
+extern sem_t sem_handshake_master;
 extern pthread_mutex_t mutex_instrucciones;
 extern pthread_mutex_t mutex_tablas_paginas;
 extern pthread_mutex_t mutex_desalojo_query;

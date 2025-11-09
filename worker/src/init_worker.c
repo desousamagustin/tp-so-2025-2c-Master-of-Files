@@ -55,7 +55,14 @@ bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
 
     cantidad_frames = tam_memoria / tam_pagina;
     
-    frames = calloc(cantidad_frames,sizeof(t_frame));
+    frames = malloc(cantidad_frames*sizeof(t_frame));
+
+    for(int i = 0;i < cantidad_frames;i++) {
+        frames[i].pid = -1;
+        frames[i].libre = 1;
+        frames[i].numero = i;
+        frames[i].pagina = NULL;
+    }
 
     if(frames == NULL)
         return 0;
@@ -79,6 +86,9 @@ bool init_memoria_interna(uint32_t tam_pagina) {
 void iniciar_semaforos(){
     sem_init(&sem_ejecutar_query, 0, 0);
     sem_init(&sem_seguir_ejecucion, 0, 0);
+    sem_init(&sem_contenido_pagina, 0, 0);
+    sem_init(&sem_handshake_storage, 0, 0);
+    sem_init(&sem_handshake_master, 0, 0);
 }
 
 void init_worker(char* config,uint32_t tam_pagina) {

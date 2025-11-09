@@ -3,6 +3,7 @@
 // VARIABLES
 int socket_storage;
 int socket_master;
+uint32_t tamanio_pagina = 128;
 bool desalojo_query = 0;
 t_log* logger_worker;
 t_config* config_worker;
@@ -14,10 +15,15 @@ int puntero_clock = 0;
 void* memoria_interna;
 bool exit_query = 0;
 t_solicitud_query* query_en_ejecucion;
+uint32_t tam_pagina;
+char* contenido_de_pagina;
 
 // SEMÁFOROS
 sem_t sem_ejecutar_query;
 sem_t sem_seguir_ejecucion;
+sem_t sem_contenido_pagina;
+sem_t sem_handshake_storage;
+sem_t sem_handshake_master;
 pthread_mutex_t mutex_desalojo_query = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;

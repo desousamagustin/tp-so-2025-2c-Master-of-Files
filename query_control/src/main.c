@@ -10,7 +10,7 @@ int main(int argc, char* argv[]) {
 
     path_config = (argc > 1) ? argv[1] : "config/query_control.config";
     path_query  = (argc > 2) ? argv[2] : "PRUEBA";
-    prioridad   = (argc > 3) ? atoi(argv[3]) : 0;
+    prioridad   = (argc > 3) ? atoi(argv[3]) : 1;
     
     if (!inicializar_queryControl(path_config))
     {

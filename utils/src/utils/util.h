@@ -52,7 +52,9 @@ typedef  enum
     OP_DELETE   = 16,
     OP_FLUSH    = 17,
     OP_END,
-    OP_UNKNOWN
+    OP_UNKNOWN,
+    CONTENIDO_PAGINA,
+    CONTENIDO_READ
 
 } op_code; 
 
