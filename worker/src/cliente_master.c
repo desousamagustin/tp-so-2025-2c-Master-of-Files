@@ -5,6 +5,9 @@ void* atender_master(void* socket_m) {
     int socket_master = *(int *)socket_m;
     // free(socket_m);
 
+    // Espero a que este hecho el handshake
+    sem_wait(&sem_handshake_master);
+
     while(1) {
         int cod_op = recibir_operacion(socket_master);
         
@@ -20,7 +23,8 @@ void* atender_master(void* socket_m) {
 
                 pthread_mutex_lock(&mutex_query_en_ejecucion);
                 query_en_ejecucion = deserializar_solicitud_query(paquete);
-                log_info(logger_worker, "PID: %u, PC: %u, File: %s", query_en_ejecucion->pid, query_en_ejecucion->pc, query_en_ejecucion->file); 
+                //log_info(logger_worker, "PID: %u, PC: %u, File: %s", query_en_ejecucion->pid, query_en_ejecucion->pc, query_en_ejecucion->file); 
+                log_info(logger_worker,"## Query <%d>: Se recibe la Query. El path de operaciones es: <%s>",query_en_ejecucion->pid,query_en_ejecucion->file);
                 pthread_mutex_unlock(&mutex_query_en_ejecucion);
 
                 // Aviso al hilo de ciclo de instrucción para ejecutar la query
