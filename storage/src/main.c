@@ -46,6 +46,11 @@ int main(int argc, char* argv[]) {
     pthread_t hilo_servidor;
     pthread_create(&hilo_servidor, NULL, crear_server_storage, NULL);
     pthread_join(hilo_servidor, NULL);
+    
+    fs_finalizar_bitmap();
+    fs_hash_index_shutdown();
+
+
 
     log_info(logger_storage, "Finalizando Storage");
     if (logger_storage) log_destroy(logger_storage);

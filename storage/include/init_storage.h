@@ -2,6 +2,7 @@
 #define INIT_STORAGE_H
 
 #include "../include/globals.h"
+#include "../include/filesystem.h"
 #include <stdlib.h>
 #include <stdint.h>
 #include <sys/stat.h>

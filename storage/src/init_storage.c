@@ -336,6 +336,17 @@ int init_storage(char* path_config) {
         }
     }
 
+    if (!fs_init_bitmap(storage_config->PUNTO_MONTAJE, storage_runtime.fs_size,storage_runtime.block_size)) {
+        log_error(logger_storage, "No pude inicializar el bitmap en memoria");
+        return 0;
+    }
+
+    if (!fs_hash_index_init(storage_config->PUNTO_MONTAJE, fs_total_blocks())) {
+    log_error(logger_storage, "No pude inicializar el índice de hashes");
+    return false;
+    }
+
+
     log_info(logger_storage, "Storage inicializado. BLOCK_SIZE=%d",storage_runtime.block_size);
     return 1;
 }
