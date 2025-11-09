@@ -11,7 +11,7 @@
 #include "./globals.h"
 
 void iniciar_conexiones(char*);
-op_code realizar_handshake(int, uint32_t, char*);
+op_code realizar_handshake(int, uint32_t, char*, char*);
 void finalizar_conexiones();
 int conectar_con_master(char* id_worker);
 

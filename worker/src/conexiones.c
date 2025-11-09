@@ -1,6 +1,6 @@
 #include "../include/conexiones.h"
 
-op_code realizar_handshake(int socket, uint32_t valor_handshake, char* id_worker) {
+op_code realizar_handshake(int socket, uint32_t valor_handshake, char* id_worker, char* module) {
     
     if(send(socket,&valor_handshake,sizeof(uint32_t),0) == 1) {
         log_error(logger_worker,"Error al intentar handshake. Cerrando conexión...");
@@ -11,8 +11,8 @@ op_code realizar_handshake(int socket, uint32_t valor_handshake, char* id_worker
         log_error(logger_worker,"Respuesta de handshake errónea. Cerrando conexión...");
         close(socket);
     }
-
-    if (socket == socket_storage) {
+    
+    if (strcmp(module, "STORAGE") == 0) {
         recv(socket, &tam_pagina, sizeof(uint32_t),MSG_WAITALL);
         log_info(logger_worker, "El tamaño de la pagina es de: %u", tam_pagina);
     }
@@ -32,7 +32,7 @@ int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
     if(socket_storage <= 0)
         exit(EXIT_FAILURE);
 
-    if(realizar_handshake(socket_storage, HANDSHAKE_WORKER, id_worker) != HANDSHAKE_OK)
+    if(realizar_handshake(socket_storage, HANDSHAKE_WORKER, id_worker, "STORAGE") != HANDSHAKE_OK)
         return;
 
     log_info(logger_worker,"Handshake realizado correctamente con Storage.");
@@ -49,7 +49,7 @@ int conectar_con_master(char* id_worker) {
     if(socket_master <= 0)
         exit(EXIT_FAILURE);
         
-    if(realizar_handshake(socket_master,HANDSHAKE_WORKER, id_worker) != HANDSHAKE_OK)
+    if(realizar_handshake(socket_master,HANDSHAKE_WORKER, id_worker, "MASTER") != HANDSHAKE_OK)
         exit(EXIT_FAILURE);
 
     log_info(logger_worker,"Handshake realizado correctamente con Master.");
