@@ -19,7 +19,7 @@ bool esta_modificada(uint32_t*);
 void modificar_bits(uint32_t,uint32_t,uint32_t);
 char* solicitar_pagina_storage();
 uint32_t obtener_direccion_fisica(uint32_t,uint32_t);
-void* traducir_direccion_logica(uint32_t,uint32_t, char*);
+uint32_t traducir_direccion_logica(uint32_t,uint32_t, char*);
 void manejar_page_fault(uint32_t,uint32_t,uint32_t*);
 void enviar_contenido_a_storage(char*);
 

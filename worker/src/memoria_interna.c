@@ -195,9 +195,8 @@ uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
     return nro_frame * tamanio_pagina + offset;
 }
 
-void* traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file) {
+uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file) {
     uint32_t nro_pagina, offset, direccion_fisica,frame_elegido;
-    void* puntero_memoria;
     
     // 1. Separo en n° de página y offset la dirección lógica
     nro_pagina = dir_logica / tamanio_pagina;
@@ -232,9 +231,7 @@ void* traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file) {
 
     frames[frame_elegido].pagina->bit_uso = 1;
 
-    // 6. Devuelvo puntero a dirección física
-    puntero_memoria = (char*) memoria_interna + direccion_fisica;
-    return puntero_memoria;
+    return direccion_fisica;
 }
 
 void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido) {

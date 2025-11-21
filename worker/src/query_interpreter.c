@@ -316,24 +316,20 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
 }
 
 void ejecutar_writeV2(t_instruccion* instruccion, uint32_t pid, char* file) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica;
     char* contenido_a_escribir;
-    void* dir_fisica;
 
     dir_logica = atoi(instruccion->parametro[1]);
     bytes_a_escribir = strlen(instruccion->parametro[2]);
     contenido_a_escribir = malloc(bytes_a_escribir + 1);
-    strcpy(contenido_a_escribir,instruccion->parametro[0]);
+    strcpy(contenido_a_escribir,instruccion->parametro[2]);
 
     for(int i = 0; i < bytes_a_escribir;i++) {
         dir_logica_base = dir_logica + i;
-        
         dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
 
-        if(!dir_fisica) log_error(logger_worker,"Dirección física inválida o vacía");
-
-        *(char*) dir_fisica = contenido_a_escribir[i];
-        log_info(logger_worker,"Byte escrito: %s",contenido_a_escribir[i]);
+        *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
+        log_info(logger_worker,"Byte escrito: %c",contenido_a_escribir[i]);
     }
 
     log_info(logger_worker,"Se terminó de ejecutar el WRITE");
