@@ -127,6 +127,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         // Obtengo el código de instrucción
         op_code cod_instr = obtener_codigo_instruccion(token);
         instruccion->codigo_instruccion = cod_instr;
+        log_info(logger_worker,"Instr leida: %s",token);
 
         char* param;
 
@@ -186,6 +187,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
             pthread_mutex_unlock(&mutex_instrucciones);
             index++;
         }
+
     }
 
     log_info(logger_worker, "Instrucciones leidas correctamente del archivo: %s", nombre_archivo);
@@ -206,7 +208,7 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc,
         ejecutar_truncate(instruccion, pid, file);
         break;
     case OP_WRITE:
-        ejecutar_write(instruccion, pid, file);
+        ejecutar_writeV2(instruccion, pid, file);
         break;
     case OP_READ:
         ejecutar_read(instruccion, pid, pc, file);
@@ -229,6 +231,8 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc,
     default:
         break;
     }
+
+    sem_post(&sem_seguir_ejecucion);
 }
 
 op_code obtener_codigo_instruccion(const char* str) {
@@ -311,7 +315,35 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
+void ejecutar_writeV2(t_instruccion* instruccion, uint32_t pid, char* file) {
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir;
+    char* contenido_a_escribir;
+    void* dir_fisica;
+
+    dir_logica = atoi(instruccion->parametro[1]);
+    bytes_a_escribir = strlen(instruccion->parametro[2]);
+    contenido_a_escribir = malloc(bytes_a_escribir + 1);
+    strcpy(contenido_a_escribir,instruccion->parametro[0]);
+
+    for(int i = 0; i < bytes_a_escribir;i++) {
+        dir_logica_base = dir_logica + i;
+        
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
+
+        if(!dir_fisica) log_error(logger_worker,"Dirección física inválida o vacía");
+
+        *(char*) dir_fisica = contenido_a_escribir[i];
+        log_info(logger_worker,"Byte escrito: %s",contenido_a_escribir[i]);
+    }
+
+    log_info(logger_worker,"Se terminó de ejecutar el WRITE");
+
+    // Sigo ejecución
+    sem_post(&sem_seguir_ejecucion);
+
+}
+
+void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
     uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_escrito, dir_fis, dir_log;
     char* contenido_a_escribir;
 
@@ -346,7 +378,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
             cant_contenido_escrito += tamanio_pagina;
         }
 
-        escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
+        //escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
     }
 
     // Sigo ejecución
