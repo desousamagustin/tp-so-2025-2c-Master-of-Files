@@ -20,38 +20,47 @@ static inline void retardo_por_bloques(int cant) {
 
 void atender_worker(int sock)
 {
-    int worker_id = -1; 
-
-    // 1) Recibo op del handshake
-    int handshake = recibir_operacion(sock);
-    if (handshake != HANDSHAKE && handshake != HANDSHAKE_WORKER) {
-        log_error(logger_storage, "Handshake inesperado: %d", handshake);
+    int op = recibir_operacion(sock);
+    if (op != HANDSHAKE && op != HANDSHAKE_WORKER) {
+        log_error(logger_storage, "Handshake inesperado: %d", op);
         close(sock);
         return;
     }
 
-    // 2) Si el Worker envía un paquete con su ID, lo tomo (opcional)
-    t_list* hs_args = recibir_paquete(sock); 
-    if (hs_args && list_size(hs_args) >= 1) {
-        worker_id = *(uint32_t*) list_get(hs_args, 0);
-    }
+
+    t_list* hs_args = recibir_paquete(sock);
     if (hs_args) list_destroy_and_destroy_elements(hs_args, free);
 
-    // 3) Respondo HANDSHAKE_OK + BLOCK_SIZE
-    t_paquete* phs = crear_paquete(HANDSHAKE_OK);
-    uint32_t bs = (uint32_t) storage_runtime.block_size;
-    agregar_a_paquete(phs, &bs, sizeof(bs));
-    enviar_paquete(phs, sock);
-    eliminar_paquete(phs);
+    //  HANDSHAKE_OK + BLOCK_SIZE
+    uint32_t bs = (uint32_t)storage_runtime.block_size;
+    t_paquete* rsp = crear_paquete(HANDSHAKE_OK);
+    agregar_a_paquete(rsp, &bs, sizeof bs);
+    enviar_paquete(rsp, sock);
+    eliminar_paquete(rsp);
 
-    log_info(logger_storage, "[STORAGE] worker=%d op=HANDSHAKE block_size=%u status=0", worker_id, bs);
-
+    char worker_id_str[128] = {0};
+    uint32_t id_len = 0;
+    if (recibir_datos(sock, &id_len, sizeof id_len) == sizeof id_len &&
+        id_len > 0 && id_len < sizeof worker_id_str) {
+        if (recibir_datos(sock, worker_id_str, id_len) == (int)id_len) {
+            worker_id_str[id_len - 1] = '\0';
+            log_info(logger_storage,"[STORAGE] worker_id=\"%s\" op=HANDSHAKE block_size=%u status=0", worker_id_str, bs);
+        } else {
+        }
+    } else {
+        log_info(logger_storage,
+                 "[STORAGE] worker_fd=%d op=HANDSHAKE block_size=%u status=0",
+                 sock, bs);
+    }
 
     // ===== Loop de atender conexion a worker =====
     while (1) {
-        int op = recibir_operacion(sock);   
+        int op = recibir_operacion(sock);
         if (op <= 0) {
-            log_info(logger_storage, "Worker desconectado");
+            if (worker_id_str[0])
+                log_info(logger_storage, "Worker \"%s\" desconectado", worker_id_str);
+            else
+                log_info(logger_storage, "Worker (fd=%d) desconectado", sock);
             break;
         }
 
@@ -76,7 +85,7 @@ void atender_worker(int sock)
             uint32_t status = (fs_create_tag(file, tag) == 0) ? 0 : (uint32_t)-1;
 
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=CREATE file=%s tag=%s status=%u",
-                    worker_id, qid, file, tag, status);
+                    sock, qid, file, tag, status);
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
         } break;
@@ -95,7 +104,7 @@ void atender_worker(int sock)
             uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
             log_info(logger_storage,
             "[STORAGE] worker=%d qid=%u op=TRUNCATE file=%s tag=%s size=%u delta=%d status=%u",
-            worker_id, qid, file, tag, nuevo_tam, delta_blocks, status);
+            sock, qid, file, tag, nuevo_tam, delta_blocks, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -113,7 +122,7 @@ void atender_worker(int sock)
 
             uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=WRITE file=%s tag=%s block=%u status=%u",
-                    worker_id, qid, file, tag, nro_logico, status);
+                    sock, qid, file, tag, nro_logico, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -135,7 +144,7 @@ void atender_worker(int sock)
             retardo_por_bloques(1);
 
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=READ file=%s tag=%s block=%u size=%d status=%u",
-                    worker_id, qid, file, tag, nro_logico, BS, status);
+                    sock, qid, file, tag, nro_logico, BS, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             if (status == 0) agregar_a_paquete(rta, buffer, BS);
@@ -154,7 +163,7 @@ void atender_worker(int sock)
 
             uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=DELETE file=%s tag=%s freed=%d status=%u",
-                    worker_id, qid, file, tag, freed, status);
+                    sock, qid, file, tag, freed, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -170,7 +179,7 @@ void atender_worker(int sock)
             uint32_t status = (fs_tag_copy(f_src, t_src, f_dst, t_dst) == 0) ? 0 : (uint32_t)-1;
 
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=TAG %s:%s -> %s:%s status=%u",
-                    worker_id, qid, f_src, t_src, f_dst, t_dst, status);
+                    sock, qid, f_src, t_src, f_dst, t_dst, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -187,7 +196,7 @@ void atender_worker(int sock)
 
             uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%u",
-                    worker_id, qid, file, tag, synced, status);
+                    sock, qid, file, tag, synced, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -201,7 +210,7 @@ void atender_worker(int sock)
             uint32_t status = (fs_commit_tag(file, tag) == 0) ? 0 : (uint32_t)-1;
 
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=COMMIT file=%s tag=%s status=%u",
-                    worker_id, qid, file, tag, status);
+                    sock, qid, file, tag, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -219,6 +228,9 @@ void atender_worker(int sock)
         list_destroy_and_destroy_elements(args, free); 
         eliminar_paquete(rta);
     }
-    log_info(logger_storage, "[STORAGE] worker=%d op=DISCONNECT status=0", worker_id);
+    if (worker_id_str[0])
+    log_info(logger_storage, "[STORAGE] worker_id=\"%s\" op=DISCONNECT status=0", worker_id_str);
+    else
+    log_info(logger_storage, "[STORAGE] worker_fd=%d op=DISCONNECT status=0", sock);
 
 }
