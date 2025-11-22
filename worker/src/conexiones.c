@@ -42,6 +42,8 @@ int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
 
     log_info(logger_worker,"Handshake realizado correctamente con Storage.");
     sem_post(&sem_handshake_storage);
+
+    tamanio_pagina = 4;
     
     return socket_storage;
 }
