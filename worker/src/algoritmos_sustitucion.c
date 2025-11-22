@@ -1,7 +1,7 @@
 #include "../include/algoritmos_sustitucion.h"
 
-int buscar_frame_victima_lru() {
-    int frame_victima = -1;
+uint32_t buscar_frame_victima_lru() {
+    uint32_t frame_victima;
     long timestamp_mas_antiguo = LONG_MAX;
 
     for(int i = 0; i < cantidad_frames; i++) {
@@ -18,14 +18,14 @@ int buscar_frame_victima_lru() {
     return frame_victima;
 }
 
-int buscar_frame_victima_clockm() {
+uint32_t buscar_frame_victima_clockm() {
     while(1) {
         // Paso 1. Busco (0,0)
         for(int i = 0; i < cantidad_frames; i++) {
             t_pagina* pagina_actual = frames[puntero_clock].pagina;
 
             if(pagina_actual->bit_uso == 0 && pagina_actual->bit_modificado == 0) {
-                int frame_victima = puntero_clock;
+                uint32_t frame_victima = puntero_clock;
                 puntero_clock = (puntero_clock + 1) % cantidad_frames;
                 
                 log_info(logger_worker,"Frame victima: %d",i);
@@ -41,7 +41,7 @@ int buscar_frame_victima_clockm() {
             t_pagina* pagina_actual = frames[puntero_clock].pagina;
 
             if(pagina_actual->bit_uso == 0 && pagina_actual->bit_modificado == 1) {
-                int frame_victima = puntero_clock;
+                uint32_t frame_victima = puntero_clock;
                 puntero_clock = (puntero_clock + 1) % cantidad_frames;
                 
                 log_info(logger_worker,"Frame victima: %d",i);

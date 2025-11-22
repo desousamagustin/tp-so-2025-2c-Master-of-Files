@@ -331,7 +331,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
         *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
 
-    log_info(logger_worker,"Se terminó de ejecutar el WRITE. Contenido escrito: %s",contenido_a_escribir);
+    log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
 
     // Sigo ejecución
     sem_post(&sem_seguir_ejecucion);
@@ -363,10 +363,10 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
         dir_logica_base = dir_logica + i;
         dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
 
-        contenido_leido[i] = *((char*)memoria_interna + dir_fisica);    
+        contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
 
-    log_info(logger_worker,"Se terminó de ejecutar el READ. Contenido leído: %s",contenido_leido);
+    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_leido);
     
 
     // Mostrar contenido leido en log obligatorio

@@ -108,8 +108,8 @@ uint32_t buscar_frame_libre(){ // Modificar. Que consulte al bitmap, no al array
     return frame;
 }
 
-bool esta_modificada(uint32_t* frame_elegido) {
-    if(frames[*frame_elegido].pagina->bit_modificado == 1)
+bool esta_modificada(uint32_t frame_elegido) {
+    if(frames[frame_elegido].pagina->bit_modificado == 1)
         return 1;
     return 0;
 }
@@ -173,15 +173,15 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
 
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
     char* algoritmo;
-    int frame_elegido = -1;
+    uint32_t frame_elegido;
     bool modificada;
 
-    strcpy(algoritmo,config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO"));
+    algoritmo = config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO");
 
-    if(strcmp(algoritmo,"LRU"))
+    if(strcmp(algoritmo,"LRU") == 0)
         frame_elegido = buscar_frame_victima_lru();
 
-    else if(strcmp(algoritmo,"CLOCKM"))
+    else if(strcmp(algoritmo,"CLOCKM") == 0)
         frame_elegido = buscar_frame_victima_clockm();
 
     if(modificada = esta_modificada(frame_elegido))
@@ -202,21 +202,21 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file)
     nro_pagina = dir_logica / tamanio_pagina;
     offset = dir_logica % tamanio_pagina;
 
-    log_info(logger_worker,"Nro de pagina: %d, offset: %d",nro_pagina,offset);
+    log_info(logger_worker,"Nro de pagina: %d, offset: %d \n",nro_pagina,offset);
 
     // 2. Verifico si existe la tabla de páginas de ese FILE:TAG
     if (!existe_tabla_paginas(pid)) {
         crear_tabla_paginas(pid);
-        log_info(logger_worker,"Se creó la tabla de páginas para el pid: %d",pid);
+        log_info(logger_worker,"Se creó la tabla de páginas para el pid: %d \n",pid);
     }
 
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
-        log_info(logger_worker,"Page FAULT");
+        log_info(logger_worker,"Page FAULT \n");
         manejar_page_fault(pid,nro_pagina,&frame_elegido);
     }
     else 
-        log_info(logger_worker,"Page HIT");
+        log_info(logger_worker,"Page HIT \n");
     
 
     // 4. Calculo la dirección física
@@ -224,9 +224,9 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file)
     log_info(logger_worker,"Dirección física obtenida: %d",direccion_fisica);
 
     // 5. Actualizo bits
-    if(strcmp("LRU",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 1)
+    if(strcmp("LRU",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0)
         frames[frame_elegido].pagina->timestamp_ultimo_uso = obtener_tiempo_actual();
-    else if(strcmp("CLOCKM",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 1)
+    else if(strcmp("CLOCKM",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0)
         frames[frame_elegido].pagina->bit_modificado = 1;
 
     frames[frame_elegido].pagina->bit_uso = 1;
@@ -278,7 +278,10 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     nueva_pagina->bit_modificado = 1;
     nueva_pagina->bit_uso = 1;
 
+    pthread_mutex_lock(&mutex_tablas_paginas);
     list_add(get_tabla_paginas(pid)->paginas,nueva_pagina);
+    pthread_mutex_unlock(&mutex_tablas_paginas);
+    
     frames[frame].pagina = nueva_pagina;
 
     memcpy(puntero_memoria,contenido_pagina,tamanio_pagina);

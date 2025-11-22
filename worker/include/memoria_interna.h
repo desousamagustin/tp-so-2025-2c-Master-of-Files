@@ -15,7 +15,7 @@ uint32_t obtener_frame(uint32_t,uint32_t);
 uint32_t buscar_frame_libre();
 bool pagina_presente(uint32_t, uint32_t,uint32_t*);
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t,uint32_t);
-bool esta_modificada(uint32_t*);
+bool esta_modificada(uint32_t);
 void modificar_bits(uint32_t,uint32_t,uint32_t);
 char* solicitar_pagina_storage();
 uint32_t obtener_direccion_fisica(uint32_t,uint32_t);
