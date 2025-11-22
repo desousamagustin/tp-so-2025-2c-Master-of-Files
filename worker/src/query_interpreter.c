@@ -277,10 +277,24 @@ void desalojar_query(uint32_t pid, uint32_t pc){
     free(paquete);
 }
 
-t_file_tag* separar_en_file_y_tag(char *inst){
+t_file_tag* separar_en_file_y_tag(char *instruccion) {
+    char* temp_instruccion = malloc(strlen(instruccion));
+
+    strcpy(temp_instruccion,instruccion);
     t_file_tag *file_tag = malloc(sizeof(t_file_tag));
-    file_tag->file = strtok(inst, ":");
-    file_tag->tag = strtok(NULL, ":");
+
+    if(temp_instruccion == NULL) {
+        free(temp_instruccion);
+        return NULL;
+    }
+
+    char* file_token = strtok(temp_instruccion, ":");
+    char* tag_token = strtok(NULL, ":");
+
+    file_tag->file = strdup(file_token);
+    file_tag->tag = strdup(tag_token);
+
+    free(temp_instruccion);
 
     return file_tag;
 }
@@ -340,17 +354,6 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
 
 void volcar_pagina_a_storage(uint32_t frame_elegido){
     
-}
-
-void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
-    t_paquete* paquete = crear_paquete(OP_READ);
-
-    t_file_tag *file_tag_src = separar_en_file_y_tag(file_tag);
-
-    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_storage);
-    free(paquete);
 }
 
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {

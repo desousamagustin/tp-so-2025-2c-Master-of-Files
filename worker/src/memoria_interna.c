@@ -11,6 +11,27 @@ long obtener_tiempo_actual() {
     return (uint64_t) (tv.tv_sec) * 1000 + (uint64_t) (tv.tv_usec) / 1000;
 }
 
+void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag) {
+    t_paquete* paquete = crear_paquete(OP_READ);
+    t_file_tag *file_tag_src = malloc(sizeof(t_file_tag));
+
+    char* file_token = strtok(file_tag, ":");
+    char* tag_token = strtok(NULL, ":");
+
+    file_tag_src->file = strdup(file_token);
+    file_tag_src->tag = strdup(tag_token);
+
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file));
+    agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag));
+    agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_storage);
+    free(paquete);
+    free(file_tag_src);
+
+    sem_wait(&sem_contenido_pagina);
+}
+
 t_tabla_paginas* get_tabla_paginas(uint32_t pid) {
     t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
     t_tabla_paginas *tp;
@@ -73,20 +94,6 @@ bool pagina_presente(uint32_t pid, uint32_t nro_pag,uint32_t* frame_elegido) {
     *frame_elegido = -1;
 
     return 0;
-}
-
-void cargar_pagina(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido, char* file_tag){
-
-    // Veo si tengo un frame libre
-    if(((*frame_elegido) = buscar_frame_libre()) == -1) {
-        // No tengo frame libre, elijo uno para reemplazar
-        (*frame_elegido) = ejecutar_algoritmo_reemplazo(pid,nro_pag);
-        if(esta_modificada(*frame_elegido)) volcar_pagina_a_storage(*frame_elegido);
-    }
-
-    // Pedir contenido a storage
-    pedir_contenido_a_storage(nro_pag, pid, file_tag);
-    sem_wait(&sem_contenido_pagina);
 }
 
 uint32_t obtener_frame(uint32_t pid,uint32_t nro_pagina) {
@@ -213,7 +220,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file)
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
         log_info(logger_worker,"Page FAULT \n");
-        manejar_page_fault(pid,nro_pagina,&frame_elegido);
+        manejar_page_fault(pid,nro_pagina,&frame_elegido,file);
     }
     else 
         log_info(logger_worker,"Page HIT \n");
@@ -234,7 +241,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file)
     return direccion_fisica;
 }
 
-void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido) {
+void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido,char* file_tag) {
     uint32_t frame;
     bool p_modificada;
     
@@ -267,7 +274,12 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     // 6. Cargar nueva página
     uint32_t dir_fisica = obtener_direccion_fisica(frame,0);
-    char* contenido_pagina = solicitar_pagina_storage(pid,nro_pagina);
+    log_info(logger_worker,"Valor filetag: %s",file_tag);
+    pedir_contenido_a_storage(nro_pagina,pid,file_tag);
+    char* contenido_pagina;
+    strcpy(contenido_pagina,contenido_de_pagina); // Contenido_de_pagina es una variable global
+    log_info(logger_worker,"Se copio en memoria: %s",contenido_pagina);
+
     void* puntero_memoria = (char*)memoria_interna + dir_fisica;
 
     t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
@@ -281,7 +293,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     pthread_mutex_lock(&mutex_tablas_paginas);
     list_add(get_tabla_paginas(pid)->paginas,nueva_pagina);
     pthread_mutex_unlock(&mutex_tablas_paginas);
-    
+
     frames[frame].pagina = nueva_pagina;
 
     memcpy(puntero_memoria,contenido_pagina,tamanio_pagina);
