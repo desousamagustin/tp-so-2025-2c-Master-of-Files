@@ -82,8 +82,7 @@ bool existe_tabla_paginas(uint32_t id) {
         if (tp->pid == id) {
             list_iterator_destroy(i_tps);
             return 1;
-        }
-            
+        } 
     }
 
     list_iterator_destroy(i_tps);
@@ -119,7 +118,7 @@ uint32_t buscar_frame_libre(){ // Modificar. Que consulte al bitmap, no al array
     
     for(int i = 0; i < cantidad_frames; i++) {
         if(frames[i].libre == 1)
-            return frames[i].numero;
+            return i;
     }
 
     return frame;
@@ -133,14 +132,6 @@ bool esta_modificada(uint32_t frame_elegido) {
 
 void enviar_contenido_a_storage(char* contenido_victima) {
 
-}
-
-char* leer_pagina() {
-    return "HOLIWIS";
-}
-
-char* solicitar_pagina_storage() {
-    return "LO QUE DEVOLVIO STORAGE";
 }
 
 void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
@@ -205,7 +196,6 @@ uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
         ejecutar_flush();
     
     modificar_bits(frame_elegido,pid,nro_pagina);
-    solicitar_pagina_storage();
 }
 
 uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
@@ -219,12 +209,10 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file)
     nro_pagina = dir_logica / tamanio_pagina;
     offset = dir_logica % tamanio_pagina;
 
-    log_info(logger_worker,"Nro de pagina: %d, offset: %d \n",nro_pagina,offset);
-
     // 2. Verifico si existe la tabla de páginas de ese FILE:TAG
     if (!existe_tabla_paginas(pid)) {
         crear_tabla_paginas(pid);
-        log_info(logger_worker,"Se creó la tabla de páginas para el pid: %d \n",pid);
+        log_info(logger_worker,"Tabla de páginas creada para el Query ID: %d",pid);
     }
 
     // 3. Verifico si la página está presente en memoria
@@ -270,7 +258,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
         // 4. Si está modificada, leer el contenido de esa página víctima y enviárselo a Storage
         if(p_modificada) {
             log_info(logger_worker,"La víctima se encontraba modificada. Enviando contenido a Storage...");
-            char* contenido_victima = leer_pagina();
+            char* contenido_victima;// = leer_pagina();
             enviar_contenido_a_storage(contenido_victima);
             
             // 5. Actualizar la tabla de páginas de la víctima
@@ -281,34 +269,40 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     }
 
     *frame_elegido = frame;
+    frames[frame].libre = 0;
 
     // 6. Cargar nueva página
     uint32_t dir_fisica = obtener_direccion_fisica(frame,0);
-    log_info(logger_worker,"Valor filetag: %s",file_tag);
+
     pedir_contenido_a_storage(nro_pagina,pid,file_tag);
-    char* contenido_pagina;
-    strcpy(contenido_pagina,contenido_de_pagina); // Contenido_de_pagina es una variable global
-    log_info(logger_worker,"Se copio en memoria: %s",contenido_pagina);
 
-    void* puntero_memoria = (char*)memoria_interna + dir_fisica;
+    if(!contenido_de_pagina)
+        log_info(logger_worker,"La página devuelta por Storage se encontraba vacía");
+    else {    
+        char* contenido_pagina = malloc(strlen(contenido_de_pagina));
+        
+        strcpy(contenido_pagina,contenido_de_pagina);
 
-    t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
+        void* puntero_memoria = (char*)memoria_interna + dir_fisica;
 
-    nueva_pagina->nro = nro_pagina;
-    nueva_pagina->frame = frame;
-    nueva_pagina->bit_presente = 1;
-    nueva_pagina->bit_modificado = 1;
-    nueva_pagina->bit_uso = 1;
+        t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
+            nueva_pagina->nro = nro_pagina;
+            nueva_pagina->frame = frame;
+            nueva_pagina->bit_presente = 1;
+            nueva_pagina->bit_modificado = 1;
+            nueva_pagina->bit_uso = 1;
 
-    pthread_mutex_lock(&mutex_tablas_paginas);
-    list_add(get_tabla_paginas(pid)->paginas,nueva_pagina);
-    pthread_mutex_unlock(&mutex_tablas_paginas);
+        pthread_mutex_lock(&mutex_tablas_paginas);
+            list_add(get_tabla_paginas(pid)->paginas,nueva_pagina);
+        pthread_mutex_unlock(&mutex_tablas_paginas);
 
-    frames[frame].pagina = nueva_pagina;
+        frames[frame].pagina = nueva_pagina;
 
-    memcpy(puntero_memoria,contenido_pagina,tamanio_pagina);
-    //free(contenido_pagina);
+        memcpy(puntero_memoria,contenido_pagina,tamanio_pagina);
+        log_info(logger_worker,"Se copio en memoria: %s",contenido_pagina);
 
-    // 7. Actualizar tabla de páginas página nueva
-    
+        free(contenido_pagina);
+
+        // 7. Actualizar tabla de páginas página nueva
+    }
 }

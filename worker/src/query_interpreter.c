@@ -199,13 +199,17 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
 }
 
 void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){
+    char* nombre_instruccion = malloc(strlen(instruccion->parametro[0]));
+    
     switch (instruccion->codigo_instruccion)
     {
     case OP_CREATE:
         ejecutar_create(instruccion, pid, file);
+        strcpy(nombre_instruccion,"CREATE");
         break;
     case OP_TRUNCATE:
         ejecutar_truncate(instruccion, pid, file);
+        strcpy(nombre_instruccion,"TRUNCATE");
         break;
     case OP_WRITE:
         ejecutar_write(instruccion, pid, file);
@@ -215,22 +219,29 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc,
         break;
     case OP_TAG:
         ejecutar_tag(instruccion, pid, file);
+        strcpy(nombre_instruccion,"TAG");
         break;
     case OP_COMMIT:
         ejecutar_commit(instruccion, pid, file);
+        strcpy(nombre_instruccion,"COMMIT");
         break;
     case OP_FLUSH:
         ejecutar_flush(instruccion, pid, file);
+        strcpy(nombre_instruccion,"FLUSH");
         break;
     case OP_DELETE:
         ejecutar_delete(instruccion, pid, file);
+        strcpy(nombre_instruccion,"DELETE");
         break;
     case OP_END:
         ejecutar_end(pid, pc);
+        strcpy(nombre_instruccion,"END");
         break;
     default:
         break;
     }
+
+    log_info(logger_worker,"## Query <%d>: - Instrucción realizada: %s",pid,nombre_instruccion);
 
     sem_post(&sem_seguir_ejecucion);
 }
