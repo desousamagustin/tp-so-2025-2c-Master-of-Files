@@ -63,10 +63,30 @@ void *atender_master(void *arg)
         switch (cod_op)
         {
         case LECTURA_ARCHIVO:
-            log_info(logger_queryControl, "## Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>");
+
+            t_list *paquete = recibir_paquete(socket_master);
+
+            if (!paquete || list_size(paquete) < 3) {
+                log_error(logger_queryControl, "Error al recibir paquete de lectura de archivo desde MASTER.");
+                if (paquete) list_destroy_and_destroy_elements(paquete, free);
+                break;
+            }
+
+            char *file = (char*)list_get(paquete, 0);
+            char *tag = (char*)list_get(paquete, 1);
+            char *contenido = (char*)list_get(paquete, 2);
+
+            log_info(logger_queryControl,
+                    "## Lectura realizada: File <%s:%s>, contenido: <%s>",
+                    file, tag, contenido);
+
+            list_destroy_and_destroy_elements(paquete, free);
             break;
         case QUERY_FINALIZADA:
             log_info(logger_queryControl, "## Query Finalizada - <FINALIZACIÓN>");
+            return;
+        case QUERY_FINALIZADA_ERROR:
+            log_info(logger_queryControl, "## Query Finalizada - <ERROR>");
             return;
         case -1:
             log_info(logger_queryControl, "## Query Finalizada - <DESCONEXIÓN>");

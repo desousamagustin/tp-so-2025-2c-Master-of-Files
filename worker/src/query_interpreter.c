@@ -127,6 +127,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         // Obtengo el código de instrucción
         op_code cod_instr = obtener_codigo_instruccion(token);
         instruccion->codigo_instruccion = cod_instr;
+        log_info(logger_worker,"Instr leida: %s",token);
 
         char* param;
 
@@ -186,6 +187,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
             pthread_mutex_unlock(&mutex_instrucciones);
             index++;
         }
+
     }
 
     log_info(logger_worker, "Instrucciones leidas correctamente del archivo: %s", nombre_archivo);
@@ -229,6 +231,8 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc,
     default:
         break;
     }
+
+    sem_post(&sem_seguir_ejecucion);
 }
 
 op_code obtener_codigo_instruccion(const char* str) {
@@ -261,7 +265,7 @@ void desalojar_query(uint32_t pid, uint32_t pc){
     borrar_instrucciones_query(pid);
 
     // Avisar a master de que terminó la query
-    t_paquete* paquete = crear_paquete(DESALOJAR_QUERY);
+    t_paquete* paquete = crear_paquete(RESPUESTA_DESALOJO_PRIORIDAD);
 
     agregar_a_paquete(paquete, pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, pc, sizeof(uint32_t));
@@ -273,10 +277,24 @@ void desalojar_query(uint32_t pid, uint32_t pc){
     free(paquete);
 }
 
-t_file_tag* separar_en_file_y_tag(char *inst){
+t_file_tag* separar_en_file_y_tag(char *instruccion) {
+    char* temp_instruccion = malloc(strlen(instruccion));
+
+    strcpy(temp_instruccion,instruccion);
     t_file_tag *file_tag = malloc(sizeof(t_file_tag));
-    file_tag->file = strtok(inst, ":");
-    file_tag->tag = strtok(NULL, ":");
+
+    if(temp_instruccion == NULL) {
+        free(temp_instruccion);
+        return NULL;
+    }
+
+    char* file_token = strtok(temp_instruccion, ":");
+    char* tag_token = strtok(NULL, ":");
+
+    file_tag->file = strdup(file_token);
+    file_tag->tag = strdup(tag_token);
+
+    free(temp_instruccion);
 
     return file_tag;
 }
@@ -311,43 +329,23 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file){
-    uint32_t nro_pag, offset, frame_elegido, len_contenido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_escrito, dir_fis, dir_log;
+void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica;
     char* contenido_a_escribir;
 
-    dir_log = (uint32_t) atoi(instruccion->parametro[1]);
-    nro_pag = dir_log/tamanio_pagina;
-    offset = dir_log%tamanio_pagina;
-    len_contenido = strlen(instruccion->parametro[2]);
-    
-    cant_chars_primera_pag = tamanio_pagina - offset;
-    cant_iteraciones = (len_contenido - cant_chars_primera_pag)/tamanio_pagina + 1;
-    
-    // Ver si existe la tabla de páginas
-    if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
+    dir_logica = atoi(instruccion->parametro[1]);
+    bytes_a_escribir = strlen(instruccion->parametro[2]);
+    contenido_a_escribir = malloc(bytes_a_escribir + 1);
+    strcpy(contenido_a_escribir,instruccion->parametro[2]);
 
-    for (uint32_t i = 0; i < cant_iteraciones; i++){
-        // Ver si la página esta presente
-        // Interpretamos que las páginas están contiguas en Storage
-        if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
+    for(int i = 0; i < bytes_a_escribir;i++) {
+        dir_logica_base = dir_logica + i;
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
 
-        if (i == 0){
-            dir_fis = frame_elegido * tamanio_pagina + offset;
-            memcpy(contenido_a_escribir, instruccion->parametro[2], sizeof(cant_chars_primera_pag));
-            cant_contenido_escrito += cant_chars_primera_pag;
-
-        } else {
-            dir_fis = frame_elegido * tamanio_pagina;
-
-            i + 1 == cant_iteraciones 
-            ? memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(len_contenido - cant_contenido_escrito))
-            : memcpy(contenido_a_escribir, instruccion->parametro[2] + cant_contenido_escrito, sizeof(tamanio_pagina));
-            
-            cant_contenido_escrito += tamanio_pagina;
-        }
-
-        escribir_contenido_en_frame(file, contenido_a_escribir, dir_fis);
+        *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
+
+    log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
 
     // Sigo ejecución
     sem_post(&sem_seguir_ejecucion);
@@ -358,49 +356,21 @@ void volcar_pagina_a_storage(uint32_t frame_elegido){
     
 }
 
-void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag){
-    t_paquete* paquete = crear_paquete(OP_READ);
-
-    t_file_tag *file_tag_src = separar_en_file_y_tag(file_tag);
-
-    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_storage);
-    free(paquete);
-}
-
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica, tam_contenido;
+    tam_contenido = atoi(instruccion->parametro[2]);
+    char* contenido_leido = malloc(tam_contenido);
+    dir_logica = atoi(instruccion->parametro[1]);
 
-    uint32_t nro_pag, offset, frame_elegido, cant_chars_primera_pag, cant_iteraciones, cant_contenido_leido, dir_fis, dir_log, tamanio;
-    char* contenido_leido;
+    for(int i = 0; i < tam_contenido;i++) {
+        dir_logica_base = dir_logica + i;
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
 
-    dir_log = (uint32_t) atoi(instruccion->parametro[1]);
-    tamanio = (uint32_t) atoi(instruccion->parametro[1]);
-    nro_pag = dir_log/tamanio_pagina;
-    offset = dir_log%tamanio_pagina;
-    
-    cant_chars_primera_pag = tamanio_pagina - offset;
-    cant_iteraciones = (tamanio - cant_chars_primera_pag)/tamanio_pagina + 1;
-    
-    // Ver si existe la talba de página
-    if (!existe_tabla_paginas(pid)) crear_tabla_paginas(pid);
-
-    for (uint32_t i = 0; i < cant_iteraciones; i++){
-        // Ver si la página esta presente
-        // Interpretamos que la páginas estan contiguas en Storage
-        if (!pagina_presente(pid, nro_pag + i, &frame_elegido)) cargar_pagina(pid, nro_pag + i, &frame_elegido, instruccion->parametro[0]);
-
-        if (i == 0){
-            dir_fis = frame_elegido * tamanio_pagina + offset;
-            cant_contenido_leido += cant_chars_primera_pag;
-
-        } else {
-            dir_fis = frame_elegido * tamanio_pagina;
-            cant_contenido_leido += tamanio_pagina;
-        }
-
-        leer_contenido_en_frame(file, contenido_leido, dir_fis);
+        contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
+
+    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_leido);
+    
 
     // Mostrar contenido leido en log obligatorio
 

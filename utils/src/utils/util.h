@@ -34,11 +34,14 @@ typedef  enum
 //--------------QUERY CONTROL - MASTER ----------------
     LECTURA_ARCHIVO,
     QUERY_FINALIZADA,
+    QUERY_FINALIZADA_ERROR,
 
 // ----------- MASTER - WORKER --------------------
     ENVIO_QUERY,
-    DESALOJAR_QUERY,
-    RESPUESTA_DESALOJO,
+    DESALOJAR_QUERY_PRIORIDAD,
+    DESALOJAR_QUERY_ERROR,
+    RESPUESTA_DESALOJO_PRIORIDAD,
+    RESPUESTA_DESALOJO_ERROR,
 
 //--------------STORAGE - MASTER ----------------
     OP_CREATE   = 10,

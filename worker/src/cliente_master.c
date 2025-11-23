@@ -30,7 +30,7 @@ void* atender_master(void* socket_m) {
                 // Aviso al hilo de ciclo de instrucción para ejecutar la query
                 sem_post(&sem_ejecutar_query);
 
-            case DESALOJAR_QUERY:
+            case DESALOJAR_QUERY_PRIORIDAD:
                 
                 // Checkeo que la query a desalojar sea la misma que esta ejecutando
                 if(!es_misma_query(list_get(paquete, 0), query_en_ejecucion->pid)) {

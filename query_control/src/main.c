@@ -9,7 +9,7 @@ int main(int argc, char* argv[]) {
     uint32_t prioridad;
 
     path_config = (argc > 1) ? argv[1] : "config/query_control.config";
-    path_query  = (argc > 2) ? argv[2] : "PRUEBA";
+    path_query  = (argc > 2) ? argv[2] : "CONFIGURACION:BASE";
     prioridad   = (argc > 3) ? atoi(argv[3]) : 1;
     
     if (!inicializar_queryControl(path_config))
@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
         cerrar_programa();
         return EXIT_FAILURE;
     }
+    
     log_info(logger_queryControl, "## Conexión al Master exitosa. IP: <%s>, Puerto: <%s>",
              config_get_string_value(config_queryControl, "IP_MASTER"),
              config_get_string_value(config_queryControl, "PUERTO_MASTER"));

@@ -11,6 +11,11 @@ op_code realizar_handshake(int socket, uint32_t valor_handshake, char* id_worker
         log_error(logger_worker,"Respuesta de handshake errónea. Cerrando conexión...");
         close(socket);
     }
+
+    if (socket == socket_storage) {
+        recv(socket, &tam_pagina, sizeof(uint32_t),MSG_WAITALL);
+        log_info(logger_worker, "El tamaño de la pagina es de: %u", tam_pagina);
+    }
     
     if (strcmp(module, "STORAGE") == 0) {
         recv(socket, &tam_pagina, sizeof(uint32_t),MSG_WAITALL);
@@ -37,6 +42,8 @@ int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
 
     log_info(logger_worker,"Handshake realizado correctamente con Storage.");
     sem_post(&sem_handshake_storage);
+
+    tamanio_pagina = 4;
     
     return socket_storage;
 }

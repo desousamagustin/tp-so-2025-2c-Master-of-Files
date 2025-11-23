@@ -10,7 +10,7 @@
 #include <sys/time.h>
 #include <limits.h>
 
-int buscar_frame_victima_lru();
-int buscar_frame_victima_clockm();
+uint32_t buscar_frame_victima_lru();
+uint32_t buscar_frame_victima_clockm();
 
 #endif

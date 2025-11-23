@@ -31,10 +31,10 @@ typedef enum {
 }t_estado_worker;
 typedef struct{
     int socket;
-    int socket_interrupt;
     uint32_t pid_ejecutando;
     char* id_worker;
     t_estado_worker estado;
+    pthread_mutex_t mutex;
 }t_worker;
 typedef struct
 {
@@ -45,6 +45,7 @@ typedef struct
     int worker;
     char* path_query;
     t_estado estado;
+    pthread_mutex_t mutex;
 } t_query;
 
 
@@ -61,7 +62,7 @@ extern t_log *logger_master;
 
 void iniciar_modulo(char *ruta_config);
 void cargar_config_master(char *ruta_config);
-
+t_query* buscar_query(uint32_t pid);
 t_query* crear_query(char* path_query,int socket,uint32_t prioridad);
 
 #endif /* MASTER_H_ */

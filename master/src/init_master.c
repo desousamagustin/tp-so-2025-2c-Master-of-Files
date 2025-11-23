@@ -1,7 +1,7 @@
 #include "../include/init_master.h"
 
 pthread_mutex_t mutex_lista_workers = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_lista_query     = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_query = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_worker_libre;
 
 t_list* lista_worker = NULL;
@@ -44,7 +44,21 @@ t_query* crear_query(char* path_query,int socket, uint32_t prioridad) {
     query->estado = READY;
     query->prioridad = prioridad;
     query->query_control = socket;
-    // pthread_mutex_init(&pcb->mutex_pcb, NULL);
+    pthread_mutex_init(&query->mutex, NULL); 
 
     return query;
+}
+
+t_query* buscar_query(uint32_t pid){
+    pthread_mutex_lock(&mutex_lista_query);
+    for (int i = 0; i < list_size(lista_query); i++) {
+        
+        t_query* query = list_get(lista_query, i);
+        if (pid == query->pid) {
+            pthread_mutex_unlock(&mutex_lista_query);
+            return query;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_query);
+    return NULL;
 }
