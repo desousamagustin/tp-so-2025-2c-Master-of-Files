@@ -11,7 +11,7 @@ uint32_t buscar_frame_victima_lru() {
             timestamp_mas_antiguo = pagina_actual->timestamp_ultimo_uso;
             frame_victima = i;
 
-            log_info(logger_worker,"Frame victima: %d",i);
+            log_info(logger_worker,"Frame victima: %d",frame_victima);
         }
     }
 
@@ -28,7 +28,7 @@ uint32_t buscar_frame_victima_clockm() {
                 uint32_t frame_victima = puntero_clock;
                 puntero_clock = (puntero_clock + 1) % cantidad_frames;
                 
-                log_info(logger_worker,"Frame victima: %d",i);
+                log_info(logger_worker,"Frame victima: %d",frame_victima);
 
                 return frame_victima;
             }
@@ -44,7 +44,7 @@ uint32_t buscar_frame_victima_clockm() {
                 uint32_t frame_victima = puntero_clock;
                 puntero_clock = (puntero_clock + 1) % cantidad_frames;
                 
-                log_info(logger_worker,"Frame victima: %d",i);
+                log_info(logger_worker,"Frame victima: %d",frame_victima);
                 
                 return frame_victima;
             }

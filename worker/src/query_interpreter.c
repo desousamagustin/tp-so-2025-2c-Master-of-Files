@@ -127,7 +127,6 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         // Obtengo el código de instrucción
         op_code cod_instr = obtener_codigo_instruccion(token);
         instruccion->codigo_instruccion = cod_instr;
-        log_info(logger_worker,"Instr leida: %s",token);
 
         char* param;
 
@@ -341,7 +340,7 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = -1;
     char* contenido_a_escribir;
 
     dir_logica = atoi(instruccion->parametro[1]);
@@ -351,7 +350,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
 
     for(int i = 0; i < bytes_a_escribir;i++) {
         dir_logica_base = dir_logica + i;
-        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file,&pagina_anterior,1);
 
         *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
@@ -368,14 +367,14 @@ void volcar_pagina_a_storage(uint32_t frame_elegido){
 }
 
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica, tam_contenido;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica, tam_contenido,pagina_anterior;
     tam_contenido = atoi(instruccion->parametro[2]);
     char* contenido_leido = malloc(tam_contenido);
     dir_logica = atoi(instruccion->parametro[1]);
 
     for(int i = 0; i < tam_contenido;i++) {
         dir_logica_base = dir_logica + i;
-        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file);
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file,&pagina_anterior,0);
 
         contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
