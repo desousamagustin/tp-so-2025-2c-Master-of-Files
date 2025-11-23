@@ -20,37 +20,44 @@ static inline void retardo_por_bloques(int cant) {
 
 void atender_worker(int sock)
 {
-    int op = recibir_operacion(sock);
-    if (op != HANDSHAKE && op != HANDSHAKE_WORKER) {
-        log_error(logger_storage, "Handshake inesperado: %d", op);
+    const int worker_fd = sock;
+    char worker_id_str[128] = {0};
+
+    int opcode = recibir_operacion(sock);
+    if (opcode != HANDSHAKE && opcode != HANDSHAKE_WORKER) {
+        log_error(logger_storage, "Handshake inesperado: %d (fd=%d)", opcode, worker_fd);
         close(sock);
         return;
     }
 
+    op_code hs_ok = HANDSHAKE_OK;
+    if (send(sock, &hs_ok, sizeof(hs_ok), 0) != sizeof(hs_ok)) {
+        log_error(logger_storage, "Error enviando HANDSHAKE_OK a fd=%d", worker_fd);
+        close(sock);
+        return;
+    }
 
-    t_list* hs_args = recibir_paquete(sock);
-    if (hs_args) list_destroy_and_destroy_elements(hs_args, free);
-
-    //  HANDSHAKE_OK + BLOCK_SIZE
     uint32_t bs = (uint32_t)storage_runtime.block_size;
-    t_paquete* rsp = crear_paquete(HANDSHAKE_OK);
-    agregar_a_paquete(rsp, &bs, sizeof bs);
-    enviar_paquete(rsp, sock);
-    eliminar_paquete(rsp);
+    if (send(sock, &bs, sizeof(bs), 0) != sizeof(bs)) {
+        log_error(logger_storage, "Error enviando BLOCK_SIZE a fd=%d", worker_fd);
+        close(sock);
+        return;
+    }
 
-    char worker_id_str[128] = {0};
     uint32_t id_len = 0;
     if (recibir_datos(sock, &id_len, sizeof id_len) == sizeof id_len &&
         id_len > 0 && id_len < sizeof worker_id_str) {
+
         if (recibir_datos(sock, worker_id_str, id_len) == (int)id_len) {
-            worker_id_str[id_len - 1] = '\0';
-            log_info(logger_storage,"[STORAGE] worker_id=\"%s\" op=HANDSHAKE block_size=%u status=0", worker_id_str, bs);
-        } else {
+            worker_id_str[id_len - 1] = '\0'; 
+            log_info(logger_storage,
+                     "[STORAGE] worker_id=\"%s\" op=HANDSHAKE block_size=%u status=0",
+                     worker_id_str, bs);
         }
     } else {
         log_info(logger_storage,
                  "[STORAGE] worker_fd=%d op=HANDSHAKE block_size=%u status=0",
-                 sock, bs);
+                 worker_fd, bs);
     }
 
     // ===== Loop de atender conexion a worker =====
