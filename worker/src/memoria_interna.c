@@ -12,23 +12,33 @@ long obtener_tiempo_actual() {
 }
 
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag) {
+
+    char* dup = strdup(file_tag);
+    if (!dup) {
+        log_error(logger_worker, "Error al duplicar file_tag");
+        return;
+    }
+
+    char* file_token = strtok(dup, ":");
+    char* tag_token  = strtok(NULL, ":");
+
+    if (!file_token || !tag_token) {
+        log_error(logger_worker, "file_tag invalido: '%s' (esperaba FILE:TAG)", file_tag);
+        free(dup);
+        return;
+    }
+
     t_paquete* paquete = crear_paquete(OP_READ);
-    t_file_tag *file_tag_src = malloc(sizeof(t_file_tag));
-
-    char* file_token = strtok(file_tag, ":");
-    char* tag_token = strtok(NULL, ":");
-
-    file_tag_src->file = strdup(file_token);
-    file_tag_src->tag = strdup(tag_token);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file));
-    agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag));
+    agregar_a_paquete(paquete, file_token, strlen(file_token) + 1);
+    agregar_a_paquete(paquete, tag_token, strlen(tag_token) + 1);
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_storage);
-    free(paquete);
-    free(file_tag_src);
 
+    enviar_paquete(paquete, socket_storage);
+    eliminar_paquete(paquete);   
+
+    free(dup);                   
     sem_wait(&sem_contenido_pagina);
 }
 
