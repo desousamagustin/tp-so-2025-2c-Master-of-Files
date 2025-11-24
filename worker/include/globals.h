@@ -24,6 +24,7 @@ typedef struct {
     uint32_t nro_instruccion;
     op_code codigo_instruccion;
     char* parametro[3];
+    char* str_inst;
 }t_instruccion;
 
 typedef struct {

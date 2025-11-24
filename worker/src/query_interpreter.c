@@ -9,6 +9,7 @@ void* ciclo_de_ejecucion(){
         uint32_t pc = query_en_ejecucion->pc;
         char* file = query_en_ejecucion->file;
         int i = 0;
+        t_instruccion* proxima_instruccion;
 
         // Paso a una lista las instrucciones de la query
         leer_instrucciones_query(query_en_ejecucion);
@@ -20,8 +21,11 @@ void* ciclo_de_ejecucion(){
 
             // Ejecuto próxima instrucción de la lista
             pthread_mutex_lock(&mutex_instrucciones);
-            t_instruccion* proxima_instruccion = list_get(instrucciones_queries,i);
+            proxima_instruccion = list_get(instrucciones_queries,i);
             pthread_mutex_unlock(&mutex_instrucciones);
+
+            // Log obligatorio
+            log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s", pid, pc, proxima_instruccion->str_inst);
 
             ejecutar_instruccion(proxima_instruccion, pid, pc, file);
 
@@ -33,9 +37,9 @@ void* ciclo_de_ejecucion(){
             i++;
         }
 
-        // Check si hay desalojo sin que haya sido exit la última inst que ejecutó. 
+        // Check si hay desalojo sin que haya sido exit la última inst que ejecutó.
         pthread_mutex_lock(&mutex_desalojo_query);
-        if (desalojo_query && !exit_query) desalojar_query(pid, pc);
+        if (desalojo_query && !exit_query) desalojar_query(proxima_instruccion, pid, pc, file);
         pthread_mutex_unlock(&mutex_desalojo_query);
     }
 }
@@ -113,6 +117,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         instruccion->parametro[0] = NULL;
         instruccion->parametro[1] = NULL;
         instruccion->parametro[2] = NULL;
+        instruccion->str_inst = NULL;
 
         // Elimino el salto de línea al final, si existe
         line[strcspn(line, "\n")] = '\0';
@@ -123,6 +128,9 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
             free(instruccion);
             continue;
         }
+
+        // Guardo la instruccion
+        instruccion->str_inst = strdup(token);
 
         // Obtengo el código de instrucción
         op_code cod_instr = obtener_codigo_instruccion(token);
@@ -197,18 +205,14 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     return;
 }
 
-void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){
-    char* nombre_instruccion = malloc(strlen(instruccion->parametro[0]));
-    
+void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){    
     switch (instruccion->codigo_instruccion)
     {
     case OP_CREATE:
         ejecutar_create(instruccion, pid, file);
-        strcpy(nombre_instruccion,"CREATE");
         break;
     case OP_TRUNCATE:
         ejecutar_truncate(instruccion, pid, file);
-        strcpy(nombre_instruccion,"TRUNCATE");
         break;
     case OP_WRITE:
         ejecutar_write(instruccion, pid, file);
@@ -218,29 +222,25 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc,
         break;
     case OP_TAG:
         ejecutar_tag(instruccion, pid, file);
-        strcpy(nombre_instruccion,"TAG");
         break;
     case OP_COMMIT:
         ejecutar_commit(instruccion, pid, file);
-        strcpy(nombre_instruccion,"COMMIT");
         break;
     case OP_FLUSH:
         ejecutar_flush(instruccion, pid, file);
-        strcpy(nombre_instruccion,"FLUSH");
         break;
     case OP_DELETE:
         ejecutar_delete(instruccion, pid, file);
-        strcpy(nombre_instruccion,"DELETE");
         break;
     case OP_END:
         ejecutar_end(pid, pc);
-        strcpy(nombre_instruccion,"END");
         break;
     default:
         break;
     }
 
-    log_info(logger_worker,"## Query <%d>: - Instrucción realizada: %s",pid,nombre_instruccion);
+    // Ver si este log hay que hacerlo en write y read
+    if (strcmp(instruccion->str_inst, "WRITE") != 0 || strcmp(instruccion->str_inst, "READ") != 0) log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 
     sem_post(&sem_seguir_ejecucion);
 }
@@ -268,8 +268,9 @@ void resetear_variables(){
     pthread_mutex_unlock(&mutex_desalojo_query);
 }
 
-void desalojar_query(uint32_t pid, uint32_t pc){
+void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){
     // Primero, hay que hacer un flush de todos los File:Tag modificados)
+    ejecutar_flush(instruccion, pid, file);
 
     // Elimino todas las instrucciones que están en la lista instrucciones_queries
     borrar_instrucciones_query(pid);
@@ -355,6 +356,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
         *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
 
+    // Me parece que la direccion es dir_fisica - bytes_a_escribir
     log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
 
     // Sigo ejecución
@@ -362,9 +364,6 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
 
 }
 
-void volcar_pagina_a_storage(uint32_t frame_elegido){
-    
-}
 
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
     uint32_t dir_logica, dir_logica_base, bytes_a_escribir,dir_fisica, tam_contenido,pagina_anterior;
@@ -381,9 +380,6 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
 
     log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_leido);
     
-
-    // Mostrar contenido leido en log obligatorio
-
     // Enviar contenido a Master
     enviar_contenido_a_master(pid, instruccion, contenido_leido);
 
@@ -391,9 +387,6 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
     sem_post(&sem_seguir_ejecucion);
 }
 
-void leer_contenido_en_frame(char* file, char* contenido_a_escribir, uint32_t dir_fis){
-
-}
 
 void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido){
     t_paquete* paquete = crear_paquete(LECTURA_ARCHIVO);

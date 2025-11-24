@@ -11,7 +11,7 @@ op_code obtener_codigo_instruccion(const char* str);
 void leer_instrucciones_query(t_solicitud_query* solicitud_query);
 void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file);
 void resetear_variables();
-void desalojar_query(uint32_t pid, uint32_t pc);
+void desalojar_query(proxima_instruccion, pid, pc, file);
 t_file_tag* separar_en_file_y_tag(char *inst);
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag);
 bool existe_tabla_paginas(uint32_t pid);
