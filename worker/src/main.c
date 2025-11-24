@@ -2,13 +2,13 @@
 
 int main(int argc, char* argv[]) {
     
-    //if(argc < 3) {
-        //printf("Parámetros insuficientes. Finalizando Worker...");
-        //return EXIT_FAILURE;
-    //}
+    if(argc < 3) {
+        printf("Parámetros insuficientes. Finalizando Worker...");
+        return EXIT_FAILURE;
+    }
 
-    char* config = "config_prueba.config";// argv[1];
-    char* id_worker = "1"; //argv[2];
+    char* config = argv[1];
+    char* id_worker = argv[2];
 
     inicializar_config(config);
     inicializar_logger();
