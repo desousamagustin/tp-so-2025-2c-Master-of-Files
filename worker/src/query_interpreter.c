@@ -45,7 +45,7 @@ void* ciclo_de_ejecucion(){
 }
 
 
-t_solicitud_query* deserializar_solicitud_query(t_paquete* paquete) {
+t_solicitud_query* deserializar_solicitud_query(t_list* paquete) {
     t_solicitud_query* solicitud_query = malloc(sizeof(t_solicitud_query));
 
     solicitud_query->pid = *((uint32_t *)list_get(paquete, 0));
@@ -255,6 +255,7 @@ op_code obtener_codigo_instruccion(const char* str) {
     if (strcmp(str, "FLUSH") == 0) return OP_FLUSH;
     if (strcmp(str, "DELETE") == 0) return OP_DELETE;
     if (strcmp(str, "END") == 0) return OP_END;
+    return OP_UNKNOWN;
 }
 
 void resetear_variables(){
@@ -278,8 +279,8 @@ void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char
     // Avisar a master de que terminó la query
     t_paquete* paquete = crear_paquete(RESPUESTA_DESALOJO_PRIORIDAD);
 
-    agregar_a_paquete(paquete, pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, pc, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_master);
 
@@ -473,8 +474,8 @@ void ejecutar_end(uint32_t pid, uint32_t pc) {
     pthread_mutex_unlock(&mutex_exit_query);
 
     t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
-    agregar_a_paquete(paquete, pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, pc, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_master);
     free(paquete);

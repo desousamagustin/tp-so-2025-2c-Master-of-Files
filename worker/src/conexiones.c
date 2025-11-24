@@ -38,7 +38,7 @@ int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
         exit(EXIT_FAILURE);
 
     if(realizar_handshake(socket_storage, HANDSHAKE_WORKER, id_worker, "STORAGE") != HANDSHAKE_OK)
-        return;
+        return 0;
 
     log_info(logger_worker,"Handshake realizado correctamente con Storage.");
     sem_post(&sem_handshake_storage);
