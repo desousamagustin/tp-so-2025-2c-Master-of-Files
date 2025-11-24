@@ -5,6 +5,7 @@
 #include "./globals.h"
 #include "../include/init_worker.h"
 #include "./algoritmos_sustitucion.h"
+#include "../include/query_interpreter.h"
 #include <time.h>
 
 long obtener_tiempo_actual();

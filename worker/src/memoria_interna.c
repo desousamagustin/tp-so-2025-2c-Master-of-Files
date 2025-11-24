@@ -113,6 +113,7 @@ uint32_t obtener_frame(uint32_t pid,uint32_t nro_pagina) {
         if(frames[i].pid == pid && frames[i].pagina->nro == nro_pagina)
             return i;
     }
+    return -1;
 }
 
 uint32_t buscar_frame_libre(){ // Modificar. Que consulte al bitmap, no al array de frames
@@ -174,9 +175,9 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
     frames[nro_frame].pagina = NULL;
 
     // Para el log obligatorio
-    t_file_tag* file_tag = separar_en_file_y_tag();
-    log_info(logger_worker,"## Query <%d>: Se libera el marco: <%d> pertenenciente al - File:<%s> - Tag: <%s>",nro_frame,file_tag->file,file_tag->tag);
-    free(file_tag);
+    // t_file_tag* file_tag = separar_en_file_y_tag(inst);
+    //log_info(logger_worker,"## Query <%d>: Se libera el marco: <%d> pertenenciente al - File:<%s> - Tag: <%s>",nro_frame,file_tag->file,file_tag->tag);
+    //free(file_tag);
     
     return;
 }
@@ -184,7 +185,7 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
     char* algoritmo;
     uint32_t frame_elegido;
-    bool modificada;
+    // bool modificada;
 
     algoritmo = config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO");
 
