@@ -147,6 +147,7 @@ t_query* buscar_query_por_socket_control(int socket) {
 void reenviar_lectura_a_query_control(t_query *query,char* id_worker, char *file, char *tag, char *contenido) {
     t_paquete *paquete = crear_paquete(LECTURA_ARCHIVO);
 
+    agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
     agregar_a_paquete(paquete, file, strlen(file) + 1);
     agregar_a_paquete(paquete, tag, strlen(tag) + 1);
     agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
