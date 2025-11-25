@@ -30,7 +30,11 @@ void* atender_master(void* socket_m) {
                 // Aviso al hilo de ciclo de instrucción para ejecutar la query
                 sem_post(&sem_ejecutar_query);
 
+                free(paquete);
+                break;
+
             case DESALOJAR_QUERY_PRIORIDAD:
+                log_info(logger_worker, "Llega pedido de desalojo por prioridad");
                 
                 // Checkeo que la query a desalojar sea la misma que esta ejecutando
                 if(!es_misma_query(*(uint32_t*)list_get(paquete, 0), query_en_ejecucion->pid)) {
@@ -38,10 +42,35 @@ void* atender_master(void* socket_m) {
                     break;
                 }
 
-                pthread_mutex_lock(&mutex_desalojo_query);
-                desalojo_query = 1;
-                pthread_mutex_unlock(&mutex_desalojo_query);
+                pthread_mutex_lock(&mutex_desalojo_query_prioridad);
+                desalojo_query_prioridad = 1;
+                pthread_mutex_unlock(&mutex_desalojo_query_prioridad);
+
+                free(paquete);
                 break;
+
+            case DESALOJAR_QUERY_ERROR:
+                log_info(logger_worker, "Llega pedido de desalojo por error");
+
+                // Checkeo que la query a desalojar sea la misma que esta ejecutando
+                if(!es_misma_query(*(uint32_t*)list_get(paquete, 0), query_en_ejecucion->pid)) {
+                    log_trace(logger_worker, "La query a desalojar no coincide con la query en ejecución");
+                    break;
+                }
+
+                pthread_mutex_lock(&mutex_desalojo_query_error);
+                desalojo_query_error = 1;
+                pthread_mutex_unlock(&mutex_desalojo_query_error);
+
+                free(paquete);
+                break;
+                
+            default:
+                log_error(logger_worker, "Opción desconocida: %i", cod_op);
+
+                free(paquete);
+                break;       
+            
         }
     }
 } 

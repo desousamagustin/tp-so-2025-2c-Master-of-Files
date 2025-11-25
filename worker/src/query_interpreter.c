@@ -16,7 +16,7 @@ void* ciclo_de_ejecucion(){
         // Reseteo variables
         resetear_variables();
         
-        while(!desalojo_query && !exit_query){
+        while(!desalojo_query_prioridad && !desalojo_query_error && !exit_query){
 
             // Ejecuto próxima instrucción de la lista
             pthread_mutex_lock(&mutex_instrucciones);
@@ -37,9 +37,13 @@ void* ciclo_de_ejecucion(){
         }
 
         // Check si hay desalojo sin que haya sido exit la última inst que ejecutó.
-        pthread_mutex_lock(&mutex_desalojo_query);
-        if (desalojo_query && !exit_query) desalojar_query(proxima_instruccion, pid, pc);
-        pthread_mutex_unlock(&mutex_desalojo_query);
+        pthread_mutex_lock(&mutex_desalojo_query_prioridad);
+        if (desalojo_query_prioridad && !exit_query) desalojar_query_prioridad(proxima_instruccion, pid, pc);
+        pthread_mutex_unlock(&mutex_desalojo_query_prioridad);
+
+        pthread_mutex_lock(&mutex_desalojo_query_error);
+        if (desalojo_query_error && !exit_query) desalojar_query_error(proxima_instruccion, pid, pc);
+        pthread_mutex_unlock(&mutex_desalojo_query_error);
     }
 }
 
@@ -263,12 +267,16 @@ void resetear_variables(){
     pthread_mutex_unlock(&mutex_exit_query);
 
 
-    pthread_mutex_lock(&mutex_desalojo_query);
-    desalojo_query = 0;
-    pthread_mutex_unlock(&mutex_desalojo_query);
+    pthread_mutex_lock(&mutex_desalojo_query_prioridad);
+    desalojo_query_prioridad = 0;
+    pthread_mutex_unlock(&mutex_desalojo_query_prioridad);
+
+    pthread_mutex_lock(&mutex_desalojo_query_error);
+    desalojo_query_error = 0;
+    pthread_mutex_unlock(&mutex_desalojo_query_error);
 }
 
-void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
+void desalojar_query_prioridad(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
     // Primero, hay que hacer un flush de todos los File:Tag modificados)
     ejecutar_flush(instruccion, pid);
 
@@ -277,6 +285,26 @@ void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
 
     // Avisar a master de que terminó la query
     t_paquete* paquete = crear_paquete(RESPUESTA_DESALOJO_PRIORIDAD);
+
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
+
+    enviar_paquete(paquete, socket_master);
+
+    log_info(logger_worker,"## Query <%d>: Desalojada por pedido del Master",pid);
+
+    free(paquete);
+}
+
+void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
+    // Primero, hay que hacer un flush de todos los File:Tag modificados)
+    ejecutar_flush(instruccion, pid);
+
+    // Elimino todas las instrucciones que están en la lista instrucciones_queries
+    borrar_instrucciones_query(pid);
+
+    // Avisar a master de que terminó la query
+    t_paquete* paquete = crear_paquete(RESPUESTA_DESALOJO_ERROR);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
