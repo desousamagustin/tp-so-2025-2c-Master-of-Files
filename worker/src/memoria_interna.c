@@ -185,6 +185,8 @@ uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
         //ejecutar_flush();
     
     //modificar_bits(frame_elegido,pid,nro_pagina);
+
+    return frame_elegido;
 }
 
 uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
