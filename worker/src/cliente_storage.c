@@ -74,7 +74,7 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo un error al momento de solicitar OP READ a Storage");
 
-                // memcpy(contenido_de_pagina, (char*) list_get(args_respuesta, 1));
+                memcpy(contenido_de_pagina, (char*) list_get(args_respuesta, 1),tam_pagina);
 
                 sem_post(&sem_contenido_pagina);
                 free(args_respuesta);

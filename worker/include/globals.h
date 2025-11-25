@@ -61,7 +61,7 @@ typedef struct {
 // VARIABLES GLOBALES
 extern int socket_storage;
 extern int socket_master;
-extern uint32_t tamanio_pagina;;
+extern uint32_t tamanio_pagina;
 extern t_log* logger_worker;
 extern t_config* config_worker;
 extern t_list* instrucciones_queries;

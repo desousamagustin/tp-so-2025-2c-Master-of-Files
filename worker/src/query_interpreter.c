@@ -332,6 +332,8 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[1]);
     t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
 
+    log_info(logger_worker,"Tamanio: %d, file: %s, tag: %s",tamanio,file_tag->file,file_tag->tag);
+
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
@@ -352,7 +354,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
 
     for(int i = 0; i < bytes_a_escribir;i++) {
         dir_logica_base = dir_logica + i;
-        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file,&pagina_anterior,1);
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,instruccion->parametro[0],&pagina_anterior,1);
 
         *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
@@ -391,11 +393,24 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
 void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido){
     t_paquete* paquete = crear_paquete(LECTURA_ARCHIVO);
 
-    t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
+    char* dup = strdup(instruccion->parametro[0]);
+    if (!dup) {
+        log_error(logger_worker, "Error al duplicar file_tag");
+        return;
+    }
+
+    char* file_token = strtok(dup, ":");
+    char* tag_token  = strtok(NULL, ":");
+
+    if (!file_token || !tag_token) {
+        //log_error(logger_worker, "file_tag invalido: '%s' (esperaba FILE:TAG)", file_tag);
+        free(dup);
+        return;
+    }
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
-    agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
+    agregar_a_paquete(paquete, file_token, strlen(file_token) + 1);
+    agregar_a_paquete(paquete, tag_token, strlen(tag_token) + 1);
     agregar_a_paquete(paquete, contenido_leido, strlen(contenido_leido)+1);
 
     enviar_paquete(paquete, socket_master);
