@@ -9,7 +9,7 @@ int main(int argc, char* argv[]) {
     uint32_t prioridad;
 
     path_config = (argc > 1) ? argv[1] : "config/query_control.config";
-    path_query  = (argc > 2) ? argv[2] : "CONFIGURACION:BASE";
+    path_query  = (argc > 2) ? argv[2] : "FIFO_1";
     prioridad   = (argc > 3) ? atoi(argv[3]) : 1;
     
     if (!inicializar_queryControl(path_config))
@@ -38,6 +38,5 @@ int main(int argc, char* argv[]) {
 
     cerrar_programa();
 
-    saludar("query_control");
     return 0;
 }

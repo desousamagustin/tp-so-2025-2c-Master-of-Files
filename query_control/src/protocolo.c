@@ -72,9 +72,10 @@ void *atender_master(void *arg)
                 break;
             }
 
-            char *file = (char*)list_get(paquete, 0);
-            char *tag = (char*)list_get(paquete, 1);
-            char *contenido = (char*)list_get(paquete, 2);
+            uint32_t pid_lectura = *((uint32_t *)list_get(paquete, 0));
+            char *file = (char*)list_get(paquete, 1);
+            char *tag = (char*)list_get(paquete, 2);
+            char *contenido = (char*)list_get(paquete, 3);
 
             log_info(logger_queryControl,
                     "## Lectura realizada: File <%s:%s>, contenido: <%s>",
