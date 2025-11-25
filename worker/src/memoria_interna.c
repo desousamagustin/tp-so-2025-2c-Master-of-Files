@@ -119,8 +119,33 @@ bool esta_modificada(uint32_t frame_elegido) {
     return 0;
 }
 
-void enviar_contenido_a_storage(char* contenido_victima) {
+char* leer_contenido_pagina(uint32_t frame) {
+    char* contenido_leido = calloc(tam_pagina,1);
+    uint32_t dir_fisica = frame * tam_pagina;
+    char* puntero_memoria = (char*)memoria_interna + dir_fisica;
 
+    memcpy(contenido_leido,puntero_memoria,tam_pagina);
+
+    return contenido_leido;
+}
+
+void enviar_contenido_a_storage(uint32_t pid,char* file_tag_s,uint32_t nro_pag, char* contenido_victima) {
+    t_file_tag *file_tag = separar_file_tag(file_tag_s);
+
+    t_paquete* paquete = crear_paquete(OP_WRITE);
+
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
+    agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
+    agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
+    agregar_a_paquete(paquete, contenido_victima, sizeof(strlen(contenido_victima) + 1));
+
+    enviar_paquete(paquete, socket_storage);
+    eliminar_paquete(paquete);   
+    free(contenido_victima);
+    free(file_tag);
+
+    return;
 }
 
 void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
@@ -171,7 +196,6 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
     char* algoritmo;
     uint32_t frame_elegido = -1;
-    // bool modificada;
 
     algoritmo = config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO");
 
@@ -180,11 +204,8 @@ uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
 
     else if(strcmp(algoritmo,"CLOCKM") == 0)
         frame_elegido = buscar_frame_victima_clockm();
-
-    //if(modificada = esta_modificada(frame_elegido))
-        //ejecutar_flush();
     
-    //modificar_bits(frame_elegido,pid,nro_pagina);
+    // modificar_bits(frame_elegido,pid,nro_pagina); Por ahora queda comentada
 
     return frame_elegido;
 }
@@ -222,7 +243,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
     // 5. Actualizo bits
     if(strcmp("LRU",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0)
         frames[frame_elegido].pagina->timestamp_ultimo_uso = obtener_tiempo_actual();
-    else if(strcmp("CLOCKM",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0)
+    else if(strcmp("CLOCKM",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0 && operacion == 1)
         frames[frame_elegido].pagina->bit_modificado = 1;
 
     frames[frame_elegido].pagina->bit_uso = 1;
@@ -235,35 +256,51 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     uint32_t frame;
     bool p_modificada;
     
-    // 1. Buscar frame libre en el bitmap
+    // 1. Busco frame libre en el bitmap
     frame = buscar_frame_libre();
 
-    // 2. Si no hay frame libre, elegir una víctima. Ejecutar algoritmo de reemplazo
+    // 2. Si no hay frame libre, elijo una víctima. Ejecuto algoritmo de reemplazo
     if(frame == -1) {
         log_info(logger_worker,"No hay frame libre. Buscando una víctima...");
         frame = ejecutar_algoritmo_reemplazo(pid,nro_pagina);
 
-        // 3. Verificar si la víctima estaba modificada
+        // 3. Verifico si la víctima estaba modificada
         p_modificada = esta_modificada(frame);
 
-        // 4. Si está modificada, leer el contenido de esa página víctima y enviárselo a Storage
+        // 4. Si está modificada, leo el contenido de esa página víctima y lo envío a Storage
         if(p_modificada) {
             log_info(logger_worker,"La víctima se encontraba modificada. Enviando contenido a Storage...");
-            char* contenido_victima;// = leer_pagina();
-            enviar_contenido_a_storage(contenido_victima);
+            char* contenido_victima = leer_contenido_pagina(frame);
+            enviar_contenido_a_storage(pid,file_tag_s,nro_pagina,contenido_victima);
             
-            // 5. Actualizar la tabla de páginas de la víctima
-            frames[frame].pagina->bit_presente = 0;
-            frames[frame].pagina->bit_modificado = 0;
-            frames[frame].pagina->bit_uso = 0;
+            // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
+            t_tabla_paginas* tabla = get_tabla_paginas(frames[frame].pid);
+
+            t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
+            t_tabla_paginas *pagina;
+            int contador_paginas = list_size(tabla->paginas);
+
+            while (list_iterator_has_next(i_paginas)) {
+                pagina = list_iterator_next(i_paginas);
+
+                if (pagina->pid == frames[frame].pid) {
+                    free(pagina);
+                    log_info(logger_worker,"Se liberó la página asociada al frame víctima.");
+                    contador_paginas--;
+                } 
+                    
+                if(contador_paginas == 0) {
+                    free(tabla);
+                    log_info(logger_worker,"Era la última página presente asociada al file tag. Se eliminó también su TP.");
+                }
+                    
+            }
+
+            list_iterator_destroy(i_paginas);
         }
     }
 
-    *frame_elegido = frame;
-    frames[frame].libre = 0;
-    frames[frame].pid = pid;
-
-    // 6. Cargar nueva página
+    // 6. Cargo nueva página
     uint32_t dir_fisica = obtener_direccion_fisica(frame,0);
 
     pedir_contenido_a_storage(nro_pagina,pid,file_tag_s);
@@ -297,5 +334,8 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     frames[frame].pagina = nueva_pagina;
 
-    // 7. Actualizar tabla de páginas página nueva
+    // 7. Actualizar tabla de páginas página nueva y los campos en frames[frame]
+    *frame_elegido = frame;
+    frames[frame].libre = 0;
+    frames[frame].pid = pid;
 }
