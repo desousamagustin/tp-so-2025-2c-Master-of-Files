@@ -33,7 +33,7 @@ void* atender_master(void* socket_m) {
             case DESALOJAR_QUERY_PRIORIDAD:
                 
                 // Checkeo que la query a desalojar sea la misma que esta ejecutando
-                if(!es_misma_query(list_get(paquete, 0), query_en_ejecucion->pid)) {
+                if(!es_misma_query(*(uint32_t*)list_get(paquete, 0), query_en_ejecucion->pid)) {
                     log_trace(logger_worker, "La query a desalojar no coincide con la query en ejecución");
                     break;
                 }

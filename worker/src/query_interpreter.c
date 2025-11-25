@@ -7,7 +7,6 @@ void* ciclo_de_ejecucion(){
         sem_wait(&sem_ejecutar_query);
         uint32_t pid = query_en_ejecucion->pid;
         uint32_t pc = query_en_ejecucion->pc;
-        char* file = query_en_ejecucion->file;
         int i = 0;
         t_instruccion* proxima_instruccion;
 
@@ -27,7 +26,7 @@ void* ciclo_de_ejecucion(){
             // Log obligatorio
             log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s", pid, pc, proxima_instruccion->str_inst);
 
-            ejecutar_instruccion(proxima_instruccion, pid, pc, file);
+            ejecutar_instruccion(proxima_instruccion, pid, pc);
 
             // Esperar a que termine la ejecución
             sem_wait(&sem_seguir_ejecucion);
@@ -39,7 +38,7 @@ void* ciclo_de_ejecucion(){
 
         // Check si hay desalojo sin que haya sido exit la última inst que ejecutó.
         pthread_mutex_lock(&mutex_desalojo_query);
-        if (desalojo_query && !exit_query) desalojar_query(proxima_instruccion, pid, pc, file);
+        if (desalojo_query && !exit_query) desalojar_query(proxima_instruccion, pid, pc);
         pthread_mutex_unlock(&mutex_desalojo_query);
     }
 }
@@ -205,32 +204,32 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
     return;
 }
 
-void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){    
+void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc){    
     switch (instruccion->codigo_instruccion)
     {
     case OP_CREATE:
-        ejecutar_create(instruccion, pid, file);
+        ejecutar_create(instruccion, pid);
         break;
     case OP_TRUNCATE:
-        ejecutar_truncate(instruccion, pid, file);
+        ejecutar_truncate(instruccion, pid);
         break;
     case OP_WRITE:
-        ejecutar_write(instruccion, pid, file);
+        ejecutar_write(instruccion, pid);
         break;
     case OP_READ:
-        ejecutar_read(instruccion, pid, pc, file);
+        ejecutar_read(instruccion, pid, pc);
         break;
     case OP_TAG:
-        ejecutar_tag(instruccion, pid, file);
+        ejecutar_tag(instruccion, pid);
         break;
     case OP_COMMIT:
-        ejecutar_commit(instruccion, pid, file);
+        ejecutar_commit(instruccion, pid);
         break;
     case OP_FLUSH:
-        ejecutar_flush(instruccion, pid, file);
+        ejecutar_flush(instruccion, pid);
         break;
     case OP_DELETE:
-        ejecutar_delete(instruccion, pid, file);
+        ejecutar_delete(instruccion, pid);
         break;
     case OP_END:
         ejecutar_end(pid, pc);
@@ -269,9 +268,9 @@ void resetear_variables(){
     pthread_mutex_unlock(&mutex_desalojo_query);
 }
 
-void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file){
+void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
     // Primero, hay que hacer un flush de todos los File:Tag modificados)
-    ejecutar_flush(instruccion, pid, file);
+    ejecutar_flush(instruccion, pid);
 
     // Elimino todas las instrucciones que están en la lista instrucciones_queries
     borrar_instrucciones_query(pid);
@@ -289,7 +288,7 @@ void desalojar_query(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char
     free(paquete);
 }
 
-t_file_tag* separar_en_file_y_tag(char *instruccion) {
+t_file_tag* separar_file_tag(char *instruccion) {
     char* temp_instruccion = malloc(strlen(instruccion));
 
     strcpy(temp_instruccion,instruccion);
@@ -313,10 +312,10 @@ t_file_tag* separar_en_file_y_tag(char *instruccion) {
 
 // Implementación de cada instrucción
 
-void ejecutar_create(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_CREATE);
     
-    t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
@@ -326,11 +325,11 @@ void ejecutar_create(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_TRUNCATE);
     
     uint32_t tamanio = (uint32_t) atoi(instruccion->parametro[1]);
-    t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
     log_info(logger_worker,"Tamanio: %d, file: %s, tag: %s",tamanio,file_tag->file,file_tag->tag);
 
@@ -343,7 +342,7 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
     uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = -1;
     char* contenido_a_escribir;
 
@@ -367,7 +366,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid, char* file) {
 }
 
 
-void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* file) {
+void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
     uint32_t dir_logica, dir_logica_base, bytes_a_leer,dir_fisica,pagina_anterior;
     bytes_a_leer = atoi(instruccion->parametro[2]);
     char* contenido_leido = malloc(bytes_a_leer);
@@ -375,7 +374,7 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
 
     for(int i = 0; i < bytes_a_leer;i++) {
         dir_logica_base = dir_logica + i;
-        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,file,&pagina_anterior,0);
+        dir_fisica = traducir_direccion_logica(dir_logica_base,pid,instruccion->parametro[0],&pagina_anterior,0);
 
         contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
@@ -393,40 +392,27 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc, char* 
 void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido){
     t_paquete* paquete = crear_paquete(LECTURA_ARCHIVO);
 
-    char* dup = strdup(instruccion->parametro[0]);
-    if (!dup) {
-        log_error(logger_worker, "Error al duplicar file_tag");
-        return;
-    }
-
-    char* file_token = strtok(dup, ":");
-    char* tag_token  = strtok(NULL, ":");
-
-    if (!file_token || !tag_token) {
-        //log_error(logger_worker, "file_tag invalido: '%s' (esperaba FILE:TAG)", file_tag);
-        free(dup);
-        return;
-    }
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, file_token, strlen(file_token) + 1);
-    agregar_a_paquete(paquete, tag_token, strlen(tag_token) + 1);
+    agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
+    agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
     agregar_a_paquete(paquete, contenido_leido, strlen(contenido_leido)+1);
 
     enviar_paquete(paquete, socket_master);
     free(paquete);
 }
 
-void ejecutar_tag(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_TAG);
 
-    t_file_tag *file_tag_src = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag_src = separar_file_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag_src->file, strlen(file_tag_src->file) + 1);
     agregar_a_paquete(paquete, file_tag_src->tag, strlen(file_tag_src->tag) + 1);
 
-    t_file_tag *file_tag_dest = separar_en_file_y_tag(instruccion->parametro[1]);
+    t_file_tag *file_tag_dest = separar_file_tag(instruccion->parametro[1]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag_dest->file, strlen(file_tag_dest->file) + 1);
@@ -436,12 +422,12 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_commit(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
     // Primero, se debe hacer un FLUSH 
-    ejecutar_flush(instruccion, pid, file);
+    ejecutar_flush(instruccion, pid);
 
     t_paquete* paquete = crear_paquete(OP_COMMIT);
-    t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
@@ -452,10 +438,10 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_flush(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_FLUSH);
     
-    t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
@@ -467,10 +453,10 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid, char* file) {
     free(paquete);
 }
 
-void ejecutar_delete(t_instruccion* instruccion, uint32_t pid, char* file) {
+void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_DELETE);
 
-    t_file_tag *file_tag = separar_en_file_y_tag(instruccion->parametro[0]);
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);

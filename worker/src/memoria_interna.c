@@ -11,34 +11,20 @@ long obtener_tiempo_actual() {
     return (uint64_t) (tv.tv_sec) * 1000 + (uint64_t) (tv.tv_usec) / 1000;
 }
 
-void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag) {
+void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag_s) {
 
-    char* dup = strdup(file_tag);
-    if (!dup) {
-        log_error(logger_worker, "Error al duplicar file_tag");
-        return;
-    }
-
-    char* file_token = strtok(dup, ":");
-    char* tag_token  = strtok(NULL, ":");
-
-    if (!file_token || !tag_token) {
-        log_error(logger_worker, "file_tag invalido: '%s' (esperaba FILE:TAG)", file_tag);
-        free(dup);
-        return;
-    }
+    t_file_tag *file_tag = separar_file_tag(file_tag_s);
 
     t_paquete* paquete = crear_paquete(OP_READ);
 
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, file_token, strlen(file_token) + 1);
-    agregar_a_paquete(paquete, tag_token, strlen(tag_token) + 1);
+    agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
+    agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_storage);
     eliminar_paquete(paquete);   
-
-    free(dup);                   
+                   
     sem_wait(&sem_contenido_pagina);
 
     return;
@@ -175,7 +161,7 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
     frames[nro_frame].pagina = NULL;
 
     // Para el log obligatorio
-    // t_file_tag* file_tag = separar_en_file_y_tag(inst);
+    // t_file_tag* file_tag = separar_file_tag(inst);
     //log_info(logger_worker,"## Query <%d>: Se libera el marco: <%d> pertenenciente al - File:<%s> - Tag: <%s>",nro_frame,file_tag->file,file_tag->tag);
     //free(file_tag);
     
@@ -184,7 +170,7 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
 
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
     char* algoritmo;
-    uint32_t frame_elegido;
+    uint32_t frame_elegido = -1;
     // bool modificada;
 
     algoritmo = config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO");
@@ -205,7 +191,7 @@ uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
     return nro_frame * tamanio_pagina + offset;
 }
 
-uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file,uint32_t* pagina_anterior,bool operacion) {
+uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,uint32_t* pagina_anterior,bool operacion) {
     uint32_t nro_pagina, offset, direccion_fisica,frame_elegido;
     
     // 1. Separo en n° de página y offset la dirección lógica
@@ -222,7 +208,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file,
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
         if(nro_pagina != *pagina_anterior) log_info(logger_worker,"Page FAULT \n");
         
-        manejar_page_fault(pid,nro_pagina,&frame_elegido,file,operacion);
+        manejar_page_fault(pid,nro_pagina,&frame_elegido,file_tag_s,operacion);
     }
     else
         if(nro_pagina != *pagina_anterior) log_info(logger_worker,"Page HIT \n");
@@ -243,7 +229,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file,
     return direccion_fisica;
 }
 
-void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido,char* file_tag,bool operacion) {
+void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido,char* file_tag_s,bool operacion) {
     uint32_t frame;
     bool p_modificada;
     
@@ -278,7 +264,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     // 6. Cargar nueva página
     uint32_t dir_fisica = obtener_direccion_fisica(frame,0);
 
-    pedir_contenido_a_storage(nro_pagina,pid,file_tag);
+    pedir_contenido_a_storage(nro_pagina,pid,file_tag_s);
 
     log_info(logger_worker,"Página solicitada a Storage cargada correctamente en Memoria");
 
