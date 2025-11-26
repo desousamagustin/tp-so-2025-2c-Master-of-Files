@@ -31,3 +31,4 @@ pthread_mutex_t mutex_instrucciones = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_tablas_paginas = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_query_en_ejecucion = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exit_query = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_contenido_de_pagina = PTHREAD_MUTEX_INITIALIZER;

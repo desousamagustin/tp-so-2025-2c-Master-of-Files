@@ -89,5 +89,6 @@ extern pthread_mutex_t mutex_desalojo_query_prioridad;
 extern pthread_mutex_t mutex_desalojo_query_error;
 extern pthread_mutex_t mutex_query_en_ejecucion;
 extern pthread_mutex_t mutex_exit_query;
+extern pthread_mutex_t mutex_contenido_de_pagina;
 
 #endif

@@ -346,6 +346,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     log_info(logger_worker,"Página solicitada a Storage cargada correctamente en Memoria");
 
+    pthread_mutex_lock(&mutex_contenido_de_pagina);
     if(!contenido_de_pagina)
         log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
     else {
@@ -360,13 +361,15 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
         free(contenido_pagina);
     }
+    pthread_mutex_unlock(&mutex_contenido_de_pagina);
 
     t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
         nueva_pagina->nro = nro_pagina;
         nueva_pagina->frame = frame;
         nueva_pagina->bit_presente = 1;
-        if(operacion == 0) nueva_pagina->bit_modificado = 1; // 1: Escritura
-        else if(operacion == 1) nueva_pagina->bit_modificado = 0; // 0: Lectura
+        nueva_pagina->bit_modificado = 0;
+        //if(operacion == 1) nueva_pagina->bit_modificado = 1; // 1: Escritura
+        //else if(operacion == 0) nueva_pagina->bit_modificado = 0; // 0: Lectura
         nueva_pagina->bit_uso = 1;
     
     pthread_mutex_lock(&mutex_tablas_paginas);
