@@ -12,15 +12,19 @@ op_code realizar_handshake(int socket, uint32_t valor_handshake, char* id_worker
         close(socket);
     }
 
-    if (socket == socket_storage) {
-        recv(socket, &tam_pagina, sizeof(uint32_t),MSG_WAITALL);
-        log_info(logger_worker, "El tamaño de la pagina es de: %u", tam_pagina);
-    }
+    //if (socket == socket_storage) {
+    //    recv(socket, &tam_pagina, sizeof(uint32_t),MSG_WAITALL);
+    //    log_info(logger_worker, "El tamaño de la pagina es de: %u", tam_pagina);
+    //}
+
     
     if (strcmp(module, "STORAGE") == 0) {
         recv(socket, &tam_pagina, sizeof(uint32_t),MSG_WAITALL);
         log_info(logger_worker, "El tamaño de la pagina es de: %u", tam_pagina);
     }
+
+    // Aviso que ya tengo el valor de tam_memoria
+    sem_post(&sem_tam_pagina);
     
     // Envío valor de id_worker
     uint32_t id_worker_length = strlen(id_worker) + 1;
@@ -30,7 +34,7 @@ op_code realizar_handshake(int socket, uint32_t valor_handshake, char* id_worker
     return handshake_ok;
 }
 
-int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
+int conectar_con_storage(char * id_worker) {
     log_info(logger_worker,"Conectando con Storage...");
     int socket_storage = crear_conexion(logger_worker,"server_storage",config_get_string_value(config_worker,"IP_STORAGE"),config_get_string_value(config_worker,"PUERTO_STORAGE"));
 
@@ -42,8 +46,6 @@ int conectar_con_storage(uint32_t* tam_pag,char * id_worker) {
 
     log_info(logger_worker,"Handshake realizado correctamente con Storage.");
     sem_post(&sem_handshake_storage);
-
-    tamanio_pagina = 4;
     
     return socket_storage;
 }

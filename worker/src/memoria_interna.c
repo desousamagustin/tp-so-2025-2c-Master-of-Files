@@ -215,15 +215,15 @@ uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
 }
 
 uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
-    return nro_frame * tamanio_pagina + offset;
+    return nro_frame * tam_pagina + offset;
 }
 
-uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,int* pagina_anterior,bool operacion) {
+uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,uint32_t* pagina_anterior,bool operacion) {
     uint32_t nro_pagina, offset, direccion_fisica,frame_elegido;
     
     // 1. Separo en n° de página y offset la dirección lógica
-    nro_pagina = dir_logica / tamanio_pagina;
-    offset = dir_logica % tamanio_pagina;
+    nro_pagina = dir_logica / tam_pagina;
+    offset = dir_logica % tam_pagina;
 
     // 2. Verifico si existe la tabla de páginas de ese FILE:TAG
     if (!existe_tabla_paginas(pid)) {
@@ -322,7 +322,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
         void* puntero_memoria = (char*)memoria_interna + dir_fisica;
 
-        memcpy(puntero_memoria,contenido_pagina,tamanio_pagina);
+        memcpy(puntero_memoria,contenido_pagina,tam_pagina);
 
         free(contenido_pagina);
     }

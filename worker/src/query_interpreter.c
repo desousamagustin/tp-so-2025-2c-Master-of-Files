@@ -374,8 +374,7 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica;
-    int pagina_anterior = -1;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = -1;
     char* contenido_a_escribir;
 
     dir_logica = atoi(instruccion->parametro[1]);
@@ -496,7 +495,6 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
         if (pagina->bit_modificado == 1) {
             char* contenido_victima = leer_contenido_pagina(pagina->frame);
             enviar_contenido_a_storage(pid,instruccion->parametro[0],pagina->nro,contenido_victima);
-            free(contenido_victima);
             envios_realizados++;
         }
     }

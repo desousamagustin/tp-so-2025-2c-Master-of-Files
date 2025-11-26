@@ -70,17 +70,20 @@ bool init_frames(uint32_t tam_memoria,uint32_t tam_pagina) {
     return 1;
 }
 
-bool init_memoria_interna(uint32_t tam_pagina) {
+void init_memoria_interna() {
+    // Esperar que Storage pase el valor de tam_pagina
+    sem_wait(&sem_tam_pagina);
+
     uint32_t tam_memoria = config_get_int_value(config_worker,"TAM_MEMORIA");
     memoria_interna = malloc(tam_memoria);
     bool frames_creados = init_frames(tam_memoria,tam_pagina);
 
     if((memoria_interna && frames_creados)) {
         log_info(logger_worker,"Memoria interna reservada correctamente. Tamaño: %d - frames creados: %d",tam_memoria,cantidad_frames);
-        return 1;
+    } else {
+        log_error(logger_worker,"Error al inicializar alguna de las estructuras iniciales. Finalizando Worker...");
+        exit(EXIT_FAILURE);
     }
-
-    return 0;
 }
 
 void iniciar_semaforos(){
@@ -89,15 +92,15 @@ void iniciar_semaforos(){
     sem_init(&sem_contenido_pagina, 0, 1);
     sem_init(&sem_handshake_storage, 0, 0);
     sem_init(&sem_handshake_master, 0, 0);
+    sem_init(&sem_tam_pagina, 0, 0);
 }
 
-void init_worker(char* config,uint32_t tam_pagina) {
+void init_worker(char* config) {
     bool instrucciones = init_instrucciones_queries();
     bool tablas_paginas = init_tablas_paginas();
-    bool memoria_interna = init_memoria_interna(tam_pagina);
     iniciar_semaforos();
 
-    if(instrucciones && tablas_paginas && memoria_interna)
+    if(instrucciones && tablas_paginas)
         log_info(logger_worker,"Estructuras creadas correctamente.");
     
     else {

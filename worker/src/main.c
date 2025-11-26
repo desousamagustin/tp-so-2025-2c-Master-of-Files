@@ -12,10 +12,12 @@ int main(int argc, char* argv[]) {
 
     inicializar_config(config);
     inicializar_logger();
-    init_worker(config,tamanio_pagina);
+    init_worker(config);
 
-    socket_storage = conectar_con_storage(&tamanio_pagina,id_worker);
+    socket_storage = conectar_con_storage(id_worker);
     socket_master = conectar_con_master(id_worker);
+
+    init_memoria_interna();
 
     pthread_t thread_storage;
     pthread_create(&thread_storage, NULL, atender_storage, &socket_storage);
