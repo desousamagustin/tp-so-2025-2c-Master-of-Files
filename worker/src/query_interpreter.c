@@ -371,7 +371,8 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = -1;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica;
+    int pagina_anterior = -1;
     char* contenido_a_escribir;
 
     dir_logica = atoi(instruccion->parametro[1]);
@@ -386,7 +387,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
         *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
 
-    log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_escribir,contenido_a_escribir);
+    log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
 
     // Sigo ejecución
     sem_post(&sem_seguir_ejecucion);
@@ -407,7 +408,7 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
         contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
 
-    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_leer,contenido_leido);
+    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_leido);
     
     // Enviar contenido a Master
     enviar_contenido_a_master(pid, instruccion, contenido_leido);
@@ -442,7 +443,6 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
 
     t_file_tag *file_tag_dest = separar_file_tag(instruccion->parametro[1]);
 
-    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag_dest->file, strlen(file_tag_dest->file) + 1);
     agregar_a_paquete(paquete, file_tag_dest->tag, strlen(file_tag_dest->tag) + 1);
 
@@ -467,18 +467,38 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
 }
 
 void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
-    t_paquete* paquete = crear_paquete(OP_FLUSH);
-    
-    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
+    //t_paquete* paquete = crear_paquete(OP_FLUSH);
+    int envios_realizados = 0;
 
-    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-    agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
-    agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
+    t_tabla_paginas* tabla = get_tabla_paginas(pid);
+
+    t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
+    t_pagina *pagina;
+
+    while (list_iterator_has_next(i_paginas)) {
+        pagina = list_iterator_next(i_paginas);
+
+        if (pagina->bit_modificado == 1) {
+            char* contenido_victima = leer_contenido_pagina(pagina->frame);
+            enviar_contenido_a_storage(pid,instruccion->parametro[0],pagina->nro,contenido_victima);
+            free(contenido_victima);
+            envios_realizados++;
+        }
+    }
+
+    if(envios_realizados == 0)
+        log_info(logger_worker,"No se realizó flush de ninguna página");
+
+    list_iterator_destroy(i_paginas);
+
+    return;
+    
+    //t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
+    //agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    //agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
+    //agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
 
     // Pasar todas las modificaciones realizadas en Memoria Interna de un File:Tag
-
-    enviar_paquete(paquete, socket_storage);
-    free(paquete);
 }
 
 void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {

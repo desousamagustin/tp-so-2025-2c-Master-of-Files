@@ -31,6 +31,7 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag_s)
 }
 
 t_tabla_paginas* get_tabla_paginas(uint32_t pid) {
+   
     t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
     t_tabla_paginas *tp;
 
@@ -54,7 +55,7 @@ void crear_tabla_paginas(uint32_t pid) {
     tabla->paginas = list_create();
 
     pthread_mutex_lock(&mutex_tablas_paginas);
-    list_add(tablas_paginas,tabla);
+        list_add(tablas_paginas,tabla);
     pthread_mutex_unlock(&mutex_tablas_paginas);
     
     return;
@@ -103,7 +104,7 @@ uint32_t obtener_frame(uint32_t pid,uint32_t nro_pagina) {
 }
 
 uint32_t buscar_frame_libre(){ // Modificar. Que consulte al bitmap, no al array de frames
-    int frame = -1;
+    uint32_t frame = cantidad_frames + 1;
     
     for(int i = 0; i < cantidad_frames; i++) {
         if(frames[i].libre == 1)
@@ -195,7 +196,7 @@ void modificar_bits(uint32_t nro_frame,uint32_t pid,uint32_t nro_pagina) {
 
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t pid,uint32_t nro_pagina) {
     char* algoritmo;
-    uint32_t frame_elegido = -1;
+    uint32_t frame_elegido;
 
     algoritmo = config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO");
 
@@ -214,7 +215,7 @@ uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
     return nro_frame * tamanio_pagina + offset;
 }
 
-uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,uint32_t* pagina_anterior,bool operacion) {
+uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,int* pagina_anterior,bool operacion) {
     uint32_t nro_pagina, offset, direccion_fisica,frame_elegido;
     
     // 1. Separo en n° de página y offset la dirección lógica
@@ -229,21 +230,20 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
-        if(nro_pagina != *pagina_anterior) log_info(logger_worker,"Page FAULT \n");
+        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Page FAULT");
         
         manejar_page_fault(pid,nro_pagina,&frame_elegido,file_tag_s,operacion);
     }
     else
-        if(nro_pagina != *pagina_anterior) log_info(logger_worker,"Page HIT \n");
+        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Page HIT");
     
 
     // 4. Calculo la dirección física
     direccion_fisica = obtener_direccion_fisica(frame_elegido,offset);
 
     // 5. Actualizo bits
-    if(strcmp("LRU",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0)
-        frames[frame_elegido].pagina->timestamp_ultimo_uso = obtener_tiempo_actual();
-    else if(strcmp("CLOCKM",config_get_string_value(config_worker,"ALGORITMO_REEMPLAZO")) == 0 && operacion == 1)
+    frames[frame_elegido].pagina->timestamp_ultimo_uso = obtener_tiempo_actual();
+    if(operacion == 1)
         frames[frame_elegido].pagina->bit_modificado = 1;
 
     frames[frame_elegido].pagina->bit_uso = 1;
@@ -259,8 +259,10 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     // 1. Busco frame libre en el bitmap
     frame = buscar_frame_libre();
 
+    log_info(logger_worker,"Frame LIBRE encontrado: %d",frame);
+
     // 2. Si no hay frame libre, elijo una víctima. Ejecuto algoritmo de reemplazo
-    if(frame == -1) {
+    if(frame == (cantidad_frames + 1)) {
         log_info(logger_worker,"No hay frame libre. Buscando una víctima...");
         frame = ejecutar_algoritmo_reemplazo(pid,nro_pagina);
 
@@ -277,13 +279,13 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             t_tabla_paginas* tabla = get_tabla_paginas(frames[frame].pid);
 
             t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
-            t_tabla_paginas *pagina;
+            t_pagina *pagina;
             int contador_paginas = list_size(tabla->paginas);
 
             while (list_iterator_has_next(i_paginas)) {
                 pagina = list_iterator_next(i_paginas);
 
-                if (pagina->pid == frames[frame].pid) {
+                if (pagina->nro == frames[frame].pagina->nro) {
                     free(pagina);
                     log_info(logger_worker,"Se liberó la página asociada al frame víctima.");
                     contador_paginas--;
@@ -312,6 +314,8 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     else {
         char* contenido_pagina = malloc(strlen(contenido_de_pagina));
         strcpy(contenido_pagina,contenido_de_pagina);
+
+        log_info(logger_worker,"El contenido devuelto es: %s",contenido_pagina);
 
         void* puntero_memoria = (char*)memoria_interna + dir_fisica;
 
