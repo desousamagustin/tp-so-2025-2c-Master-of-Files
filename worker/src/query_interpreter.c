@@ -390,8 +390,6 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
     contenido_a_escribir = malloc(bytes_a_escribir + 1);
     strcpy(contenido_a_escribir,instruccion->parametro[2]);
 
-    log_info(logger_worker,"Tamanio de lo que se va a escribir: %d",bytes_a_escribir);
-
     for(int i = 0; i < bytes_a_escribir;i++) {
         dir_logica_base = dir_logica + i;
         dir_fisica = traducir_direccion_logica(dir_logica_base,pid,instruccion->parametro[0],&pagina_anterior,1);
@@ -408,7 +406,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
     uint32_t dir_logica, dir_logica_base, bytes_a_leer,dir_fisica,pagina_anterior;
     bytes_a_leer = atoi(instruccion->parametro[2]);
-    char* contenido_leido = malloc(bytes_a_leer);
+    char* contenido_leido = calloc(1,tam_pagina);
     dir_logica = atoi(instruccion->parametro[1]);
 
     for(int i = 0; i < bytes_a_leer;i++) {
@@ -437,6 +435,7 @@ void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* c
 
     enviar_paquete(paquete, socket_master);
     eliminar_paquete(paquete);
+    free(contenido_leido);
 }
 
 void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {

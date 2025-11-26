@@ -102,7 +102,7 @@ void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
         } 
                     
         if(contador_paginas == 0) 
-            borro_tp = 1;         
+            *borro_tp = 1;         
     }
 
     list_iterator_destroy(i_paginas);
@@ -333,10 +333,10 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             log_info(logger_worker,"La víctima se encontraba modificada. Enviando contenido a Storage...");
             char* contenido_victima = leer_contenido_pagina(frame);
             enviar_contenido_a_storage(pid,file_tag_s,nro_pagina,contenido_victima);
-            
-            // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
-            actualizar_tabla_paginas(frames[frame].pid,frame);
         }
+
+        // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
+        actualizar_tabla_paginas(frames[frame].pid,frame);
     }
 
     // 6. Cargo nueva página
@@ -344,23 +344,14 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     pedir_contenido_a_storage(nro_pagina,pid,file_tag_s);
 
-    log_info(logger_worker,"Página solicitada a Storage cargada correctamente en Memoria");
-
     pthread_mutex_lock(&mutex_contenido_de_pagina);
-    if(!contenido_de_pagina)
-        log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
-    else {
-        char* contenido_pagina = malloc(strlen(contenido_de_pagina));
-        strcpy(contenido_pagina,contenido_de_pagina);
-
-        log_info(logger_worker,"El contenido devuelto es: %s",contenido_pagina);
-
-        void* puntero_memoria = (char*)memoria_interna + dir_fisica;
-
-        memcpy(puntero_memoria,contenido_pagina,tam_pagina);
-
-        free(contenido_pagina);
-    }
+        if(strlen(contenido_de_pagina) == 0)
+            log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
+        else {
+            void* puntero_memoria = (char*)memoria_interna + dir_fisica;
+            memcpy(puntero_memoria,contenido_de_pagina,tam_pagina);
+            memset(contenido_de_pagina,0,tam_pagina);
+        }
     pthread_mutex_unlock(&mutex_contenido_de_pagina);
 
     t_pagina* nueva_pagina = malloc(sizeof(t_pagina));

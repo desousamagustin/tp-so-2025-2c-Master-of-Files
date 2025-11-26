@@ -7,7 +7,7 @@ void* atender_storage(void* socket_st) {
     sem_wait(&sem_handshake_storage);
 
     pthread_mutex_lock(&mutex_contenido_de_pagina);
-        contenido_de_pagina = malloc(tam_pagina);
+        contenido_de_pagina = calloc(1,tam_pagina);
     pthread_mutex_unlock(&mutex_contenido_de_pagina);
 
     while (1){
