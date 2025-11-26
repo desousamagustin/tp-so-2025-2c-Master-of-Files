@@ -30,7 +30,6 @@ void* atender_master(void* socket_m) {
                 // Aviso al hilo de ciclo de instrucción para ejecutar la query
                 sem_post(&sem_ejecutar_query);
 
-                free(paquete);
                 break;
 
             case DESALOJAR_QUERY_PRIORIDAD:
@@ -46,7 +45,6 @@ void* atender_master(void* socket_m) {
                 desalojo_query_prioridad = 1;
                 pthread_mutex_unlock(&mutex_desalojo_query_prioridad);
 
-                free(paquete);
                 break;
 
             case DESALOJAR_QUERY_ERROR:
@@ -62,16 +60,15 @@ void* atender_master(void* socket_m) {
                 desalojo_query_error = 1;
                 pthread_mutex_unlock(&mutex_desalojo_query_error);
 
-                free(paquete);
                 break;
                 
             default:
                 log_error(logger_worker, "Opción desconocida: %i", cod_op);
 
-                free(paquete);
                 break;       
             
         }
+        list_destroy_and_destroy_elements(paquete, free);
     }
 } 
 

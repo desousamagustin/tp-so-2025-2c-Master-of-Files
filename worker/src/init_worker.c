@@ -16,6 +16,8 @@ void inicializar_config(char* nombre_config) {
 
     config_worker = config_create(path_config);
 
+    free(path_config);
+
     if(!config_worker) exit(EXIT_FAILURE);
 
     return;
