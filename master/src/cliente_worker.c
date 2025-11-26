@@ -74,11 +74,17 @@ void master_atender_worker(void *socket)
                 t_query* query_finalizado = buscar_query(pid_finalizado);
                 pasar_running_a_exit(query_finalizado);
                 avisar_finalizacion_query(query_finalizado);
+                
+                pthread_mutex_lock(&nuevo_worker->mutex);
+                nuevo_worker->estado= FREE;
+                pthread_mutex_unlock(&nuevo_worker->mutex);
 
                 log_info(logger_master,
                 "## Se terminó la Query <%u> en el Worker <%s>",
                 query_finalizado->pid,
                 nuevo_worker->id_worker);
+                
+                sem_post(&(sem_worker_libre));
 
                 break;
 			case -1:
