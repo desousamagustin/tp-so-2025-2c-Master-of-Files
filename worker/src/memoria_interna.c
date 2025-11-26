@@ -146,6 +146,9 @@ void enviar_contenido_a_storage(uint32_t pid,char* file_tag_s,uint32_t nro_pag, 
     free(contenido_victima);
     free(file_tag);
 
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
+
     return;
 }
 

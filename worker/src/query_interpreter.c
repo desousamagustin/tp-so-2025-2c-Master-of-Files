@@ -28,9 +28,6 @@ void* ciclo_de_ejecucion(){
 
             ejecutar_instruccion(proxima_instruccion, pid, pc);
 
-            // Esperar a que termine la ejecución
-            sem_wait(&sem_seguir_ejecucion);
-
             // Aumento PC
             pc++;
             i++;
@@ -351,6 +348,9 @@ void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
 
     enviar_paquete(paquete, socket_storage);
     free(paquete);
+
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
 }
 
 void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
@@ -368,6 +368,9 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
 
     enviar_paquete(paquete, socket_storage);
     free(paquete);
+
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
@@ -388,10 +391,6 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
     }
 
     log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
-
-    // Sigo ejecución
-    sem_post(&sem_seguir_ejecucion);
-
 }
 
 
@@ -412,9 +411,6 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
     
     // Enviar contenido a Master
     enviar_contenido_a_master(pid, instruccion, contenido_leido);
-
-    // Sigo ejecución
-    sem_post(&sem_seguir_ejecucion);
 }
 
 
@@ -448,6 +444,9 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
 
     enviar_paquete(paquete, socket_storage);
     free(paquete);
+
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
 }
 
 void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
@@ -460,14 +459,30 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
-    enviar_paquete(paquete, socket_storage);
 
-    recibir_operacion(socket_storage);
+    enviar_paquete(paquete, socket_storage);
+    //recibir_operacion(socket_storage);
     free(paquete);
+
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
 }
 
 void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
-    //t_paquete* paquete = crear_paquete(OP_FLUSH);
+    // Primero mandamos código de Flush a Storage
+    t_paquete* paquete = crear_paquete(OP_FLUSH);
+    t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
+
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
+    agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
+    enviar_paquete(paquete, socket_storage);
+    free(paquete);
+
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
+
+    // Inician los Writes del Flush
     int envios_realizados = 0;
 
     t_tabla_paginas* tabla = get_tabla_paginas(pid);
@@ -514,6 +529,9 @@ void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
 
     recibir_operacion(socket_storage);
     free(paquete);
+
+    // Esperar respuesta de Storage
+    sem_wait(&sem_seguir_ejecucion);
 }
 
 void ejecutar_end(uint32_t pid, uint32_t pc) {
