@@ -25,7 +25,7 @@ void master_atender_query_control(void *socket)
 		int cod_op = recibir_operacion(fd_query_control);
 
          if (cod_op == -1) {
-            log_error(logger_master, "QUERY CONTROL se desconectó. Terminando servidor.\n");
+            //log_error(logger_master, "QUERY CONTROL se desconectó. Terminando servidor.\n");
             manejar_desconexion_query_control(fd_query_control);
             break; // salimos del while
         }

@@ -91,7 +91,7 @@ void* planificar_prioridades()
         sem_wait(&sem_corto_plazo);
 
         int cant_workers_libres;
-        sem_getvalue(&(sem_worker_libre),&cant_workers_libres);
+        sem_getvalue(&sem_worker_libre, &cant_workers_libres);
 
         pthread_mutex_lock(&mutex_lista_ready);
             list_sort(lista_ready,comparar_por_prioridad);
@@ -101,7 +101,7 @@ void* planificar_prioridades()
         if(cant_procesos_ready > 0 && cant_workers_libres > 0){
 
             sem_wait(&sem_worker_libre);
-
+    
             pthread_mutex_lock(&mutex_lista_ready);
                 t_query * query = list_remove(lista_ready, 0);
             pthread_mutex_unlock(&mutex_lista_ready);
@@ -114,21 +114,25 @@ void* planificar_prioridades()
             pthread_mutex_lock(&mutex_lista_ready);
                 t_query* mejor_ready = list_get(lista_ready,0);
             pthread_mutex_unlock(&mutex_lista_ready);
-
+            
+            t_query* peor_running = NULL;
+        
             pthread_mutex_lock(&mutex_lista_running);
-                t_query* peor_running = list_get_minimum(lista_running, comparar_por_prioridad);
+            if(list_size(lista_running) > 0){
+                peor_running = list_get_minimum(lista_running, comparar_por_prioridad);
+                if(peor_running == NULL) peor_running = list_get(lista_running,0);
+            }
             pthread_mutex_unlock(&mutex_lista_running);
-
+            
             if (mejor_ready != NULL && peor_running != NULL && 
                 mejor_ready->prioridad < peor_running->prioridad) {
-
                 desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
             }
             
         }
 
     }
-    return NULL;
+  return NULL;
 }
 
 void* aplicar_aging() {

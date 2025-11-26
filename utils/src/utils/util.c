@@ -1,7 +1,21 @@
 #include <utils/util.h>
 
 
-t_config* iniciar_config(char* path_config, t_log* logger) {
+t_config* iniciar_config(char* nombre_config, t_log* logger) {
+
+	char* prefijo = "config/";
+    int path_length = strlen(prefijo) + strlen(nombre_config) + 1;
+    
+    char* path_config = malloc(path_length);
+
+    if(!path_length) {
+        perror("malloc");
+        exit(EXIT_FAILURE);
+    }
+
+    strcpy(path_config,prefijo);
+    strcat(path_config,nombre_config);
+
     t_config* nuevo_config;
     if((nuevo_config = config_create(path_config)) == NULL){ //config_create: Devuelve un puntero hacia la estructura creada o NULL en caso de no encontrar el archivo en el path especificado
         printf("No pude leer la config"); // Usar loggs
