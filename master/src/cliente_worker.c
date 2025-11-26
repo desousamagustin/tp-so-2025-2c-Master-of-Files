@@ -76,7 +76,7 @@ void master_atender_worker(void *socket)
                 avisar_finalizacion_query(query_finalizado);
                 
                 pthread_mutex_lock(&nuevo_worker->mutex);
-                nuevo_worker->estado= FREE;
+                    nuevo_worker->estado= FREE;
                 pthread_mutex_unlock(&nuevo_worker->mutex);
 
                 log_info(logger_master,
@@ -85,6 +85,7 @@ void master_atender_worker(void *socket)
                 nuevo_worker->id_worker);
                 
                 sem_post(&(sem_worker_libre));
+                sem_post(&(sem_corto_plazo));
 
                 break;
 			case -1:
