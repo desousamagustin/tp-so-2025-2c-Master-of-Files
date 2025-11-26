@@ -84,6 +84,55 @@ bool existe_tabla_paginas(uint32_t id) {
     return 0;
 }
 
+void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
+    t_list_iterator *i_paginas = list_iterator_create(tp->paginas);
+    t_pagina *pagina;
+    int contador_paginas = list_size(tp->paginas);
+
+    while (list_iterator_has_next(i_paginas)) {
+        pagina = list_iterator_next(i_paginas);
+
+        if (pagina->nro == frames[frame].pagina->nro) {
+            log_info(logger_worker,"Numero de pagina liberado: %d",pagina->nro);
+            list_iterator_remove(i_paginas);
+            free(pagina);
+            log_info(logger_worker,"Se liberó la página asociada al frame víctima.");
+            contador_paginas--;
+        } 
+                    
+        if(contador_paginas == 0) 
+            borro_tp = 1;         
+    }
+
+    list_iterator_destroy(i_paginas);
+    return;
+}
+
+void actualizar_tabla_paginas(uint32_t pid,uint32_t frame) {
+    t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
+    t_tabla_paginas *tp;
+    bool borro_tp = 0;
+
+    while (list_iterator_has_next(i_tps)) {
+        tp = list_iterator_next(i_tps);
+
+        if (tp->pid == pid) {
+            actualizar_paginas(tp,&borro_tp,frame);
+        }
+
+        if(borro_tp == 1) {
+            log_warning(logger_worker,"Se eliminó TP de Query ID: %d",tp->pid);
+            list_iterator_remove(i_tps);
+            free(tp);
+            break;
+        }
+            
+    }
+
+    list_iterator_destroy(i_tps);
+    return;
+}
+
 bool pagina_presente(uint32_t pid, uint32_t nro_pag,uint32_t* frame_elegido) {
     
     for(int i = 0; i < cantidad_frames;i++) {
@@ -270,8 +319,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     // 1. Busco frame libre en el bitmap
     frame = buscar_frame_libre();
 
-    log_info(logger_worker,"Frame LIBRE encontrado: %d",frame);
-
     // 2. Si no hay frame libre, elijo una víctima. Ejecuto algoritmo de reemplazo
     if(frame == (cantidad_frames + 1)) {
         log_info(logger_worker,"No hay frame libre. Buscando una víctima...");
@@ -287,29 +334,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             enviar_contenido_a_storage(pid,file_tag_s,nro_pagina,contenido_victima);
             
             // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
-            t_tabla_paginas* tabla = get_tabla_paginas(frames[frame].pid);
-
-            t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
-            t_pagina *pagina;
-            int contador_paginas = list_size(tabla->paginas);
-
-            while (list_iterator_has_next(i_paginas)) {
-                pagina = list_iterator_next(i_paginas);
-
-                if (pagina->nro == frames[frame].pagina->nro) {
-                    free(pagina);
-                    log_info(logger_worker,"Se liberó la página asociada al frame víctima.");
-                    contador_paginas--;
-                } 
-                    
-                if(contador_paginas == 0) {
-                    free(tabla);
-                    log_info(logger_worker,"Era la última página presente asociada al file tag. Se eliminó también su TP.");
-                }
-                    
-            }
-
-            list_iterator_destroy(i_paginas);
+            actualizar_tabla_paginas(frames[frame].pid,frame);
         }
     }
 

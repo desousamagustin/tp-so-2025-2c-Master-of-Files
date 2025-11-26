@@ -374,13 +374,15 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = -1;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = 10000;
     char* contenido_a_escribir;
 
     dir_logica = atoi(instruccion->parametro[1]);
     bytes_a_escribir = strlen(instruccion->parametro[2]);
     contenido_a_escribir = malloc(bytes_a_escribir + 1);
     strcpy(contenido_a_escribir,instruccion->parametro[2]);
+
+    log_info(logger_worker,"Tamanio de lo que se va a escribir: %d",bytes_a_escribir);
 
     for(int i = 0; i < bytes_a_escribir;i++) {
         dir_logica_base = dir_logica + i;
@@ -389,7 +391,7 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
         *((char*)memoria_interna + dir_fisica) = contenido_a_escribir[i];        
     }
 
-    log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
+    log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_escribir + 1,contenido_a_escribir);
 }
 
 
@@ -406,7 +408,7 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
         contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
 
-    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_leido);
+    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_leer + 1,contenido_leido);
     
     // Enviar contenido a Master
     enviar_contenido_a_master(pid, instruccion, contenido_leido);

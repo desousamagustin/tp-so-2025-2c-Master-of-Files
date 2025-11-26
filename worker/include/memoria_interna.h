@@ -11,6 +11,8 @@
 long obtener_tiempo_actual();
 void aplicar_retardo();
 void crear_tabla_paginas(uint32_t);
+void actualizar_paginas(t_tabla_paginas*,bool*,uint32_t);
+void actualizar_tabla_paginas(uint32_t,uint32_t);
 bool existe_tabla_paginas(uint32_t);
 uint32_t obtener_frame(uint32_t,uint32_t);
 uint32_t buscar_frame_libre();
