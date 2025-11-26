@@ -29,7 +29,8 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag_s)
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_storage);
-    eliminar_paquete(paquete);   
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
                    
     sem_wait(&sem_contenido_pagina);
 
@@ -148,9 +149,9 @@ void enviar_contenido_a_storage(uint32_t pid,char* file_tag_s,uint32_t nro_pag, 
     agregar_a_paquete(paquete, contenido_victima, sizeof(strlen(contenido_victima) + 1));
 
     enviar_paquete(paquete, socket_storage);
-    eliminar_paquete(paquete);   
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
     free(contenido_victima);
-    free(file_tag);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);

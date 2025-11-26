@@ -15,6 +15,7 @@ void resetear_variables();
 void desalojar_query_prioridad(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
 void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
 t_file_tag* separar_file_tag(char *inst);
+void eliminar_file_tag(t_file_tag* file_tag);
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag);
 bool existe_tabla_paginas(uint32_t pid);
 bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido);
