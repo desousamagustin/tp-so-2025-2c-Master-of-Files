@@ -6,7 +6,9 @@ void* atender_storage(void* socket_st) {
     // Espero a que este hecho el handshake
     sem_wait(&sem_handshake_storage);
 
-    contenido_de_pagina = malloc(tam_pagina);
+    pthread_mutex_lock(&mutex_contenido_de_pagina);
+        contenido_de_pagina = calloc(1,tam_pagina);
+    pthread_mutex_unlock(&mutex_contenido_de_pagina);
 
     while (1){
         
@@ -20,7 +22,6 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP CREATE a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
 
             }
@@ -29,7 +30,6 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP TRUNCATE a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
             }
 
@@ -38,7 +38,6 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP TAG a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
 
             }
@@ -47,7 +46,6 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP COMMIT a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
 
             }
@@ -56,7 +54,6 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP DELETE a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
 
             }
@@ -65,7 +62,6 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP FLUSH a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
 
             }
@@ -73,11 +69,18 @@ void* atender_storage(void* socket_st) {
 
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo un error al momento de solicitar OP READ a Storage");
+                
+                if(status == 0) {
+                    pthread_mutex_lock(&mutex_contenido_de_pagina);
+                        memset(contenido_de_pagina,0,tam_pagina);
+                        char* src = (char*) list_get(args_respuesta, 1);
 
-                if(status == 0) memcpy(contenido_de_pagina, (char*) list_get(args_respuesta, 1),tam_pagina);
+                        
+                        memcpy(contenido_de_pagina,src,tam_pagina);
+                    pthread_mutex_unlock(&mutex_contenido_de_pagina);
+                } 
 
                 sem_post(&sem_contenido_pagina);
-                free(args_respuesta);
                 break;
 
             }
@@ -86,16 +89,16 @@ void* atender_storage(void* socket_st) {
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
                 if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP WRITE a Storage");
                 sem_post(&sem_seguir_ejecucion);
-                free(args_respuesta);
                 break;
 
             }
             default:{
 
                 log_error(logger_worker, "Opción desconocida: %i", op);
-                free(args_respuesta);
                 break;       
             }
+
         }
+        list_destroy_and_destroy_elements(args_respuesta, free);
     }
 }

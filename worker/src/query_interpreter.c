@@ -290,7 +290,7 @@ void desalojar_query_prioridad(t_instruccion* instruccion, uint32_t pid, uint32_
 
     log_info(logger_worker,"## Query <%d>: Desalojada por pedido del Master",pid);
 
-    free(paquete);
+    eliminar_paquete(paquete);
 }
 
 void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
@@ -310,11 +310,11 @@ void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc
 
     log_info(logger_worker,"## Query <%d>: Desalojada por pedido del Master",pid);
 
-    free(paquete);
+    eliminar_paquete(paquete);
 }
 
 t_file_tag* separar_file_tag(char *instruccion) {
-    char* temp_instruccion = malloc(strlen(instruccion));
+    char* temp_instruccion = malloc(strlen(instruccion) + 1);
 
     strcpy(temp_instruccion,instruccion);
     t_file_tag *file_tag = malloc(sizeof(t_file_tag));
@@ -335,6 +335,12 @@ t_file_tag* separar_file_tag(char *instruccion) {
     return file_tag;
 }
 
+void eliminar_file_tag(t_file_tag* file_tag){
+    free(file_tag->file);
+    free(file_tag->tag);
+    free(file_tag);
+}
+
 // Implementación de cada instrucción
 
 void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
@@ -347,7 +353,8 @@ void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
 
     enviar_paquete(paquete, socket_storage);
-    free(paquete);
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
@@ -367,14 +374,15 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
     agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_storage);
-    free(paquete);
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = -1;
+    uint32_t dir_logica, dir_logica_base, bytes_a_escribir, dir_fisica, pagina_anterior = 10000;
     char* contenido_a_escribir;
 
     dir_logica = atoi(instruccion->parametro[1]);
@@ -390,13 +398,15 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
     }
 
     log_info(logger_worker,"Query <%d>: Acción: <Escribir> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_a_escribir);
+
+    free(contenido_a_escribir);
 }
 
 
 void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
-    uint32_t dir_logica, dir_logica_base, bytes_a_leer,dir_fisica,pagina_anterior;
+    uint32_t dir_logica, dir_logica_base, bytes_a_leer,dir_fisica,pagina_anterior = 10000;
     bytes_a_leer = atoi(instruccion->parametro[2]);
-    char* contenido_leido = malloc(bytes_a_leer);
+    char* contenido_leido = calloc(bytes_a_leer + 1,1);
     dir_logica = atoi(instruccion->parametro[1]);
 
     for(int i = 0; i < bytes_a_leer;i++) {
@@ -406,7 +416,9 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
         contenido_leido[i] = *((char*)memoria_interna + dir_fisica);
     }
 
-    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica,contenido_leido);
+    contenido_leido[bytes_a_leer] = '\0';
+
+    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_leer + 1,contenido_leido);
     
     // Enviar contenido a Master
     enviar_contenido_a_master(pid, instruccion, contenido_leido);
@@ -424,7 +436,8 @@ void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* c
     agregar_a_paquete(paquete, contenido_leido, strlen(contenido_leido)+1);
 
     enviar_paquete(paquete, socket_master);
-    free(paquete);
+    eliminar_paquete(paquete);
+    free(contenido_leido);
 }
 
 void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
@@ -442,7 +455,9 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
     agregar_a_paquete(paquete, file_tag_dest->tag, strlen(file_tag_dest->tag) + 1);
 
     enviar_paquete(paquete, socket_storage);
-    free(paquete);
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag_dest);
+    eliminar_file_tag(file_tag_src);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
@@ -461,7 +476,8 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
 
     enviar_paquete(paquete, socket_storage);
     //recibir_operacion(socket_storage);
-    free(paquete);
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
@@ -476,14 +492,13 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
     enviar_paquete(paquete, socket_storage);
-    free(paquete);
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
 
     // Inician los Writes del Flush
-    int envios_realizados = 0;
-
     t_tabla_paginas* tabla = get_tabla_paginas(pid);
 
     t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
@@ -494,13 +509,11 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
 
         if (pagina->bit_modificado == 1) {
             char* contenido_victima = leer_contenido_pagina(pagina->frame);
+            log_info(logger_worker,"Lo que leyo para el flush: %s",contenido_victima);
             enviar_contenido_a_storage(pid,instruccion->parametro[0],pagina->nro,contenido_victima);
-            envios_realizados++;
+            
         }
     }
-
-    if(envios_realizados == 0)
-        log_info(logger_worker,"No se realizó flush de ninguna página");
 
     list_iterator_destroy(i_paginas);
 
@@ -526,7 +539,8 @@ void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
     enviar_paquete(paquete, socket_storage);
 
     recibir_operacion(socket_storage);
-    free(paquete);
+    eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
@@ -543,5 +557,5 @@ void ejecutar_end(uint32_t pid, uint32_t pc) {
     agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
 
     enviar_paquete(paquete, socket_master);
-    free(paquete);
+    eliminar_paquete(paquete);
 }
