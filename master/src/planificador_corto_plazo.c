@@ -127,6 +127,7 @@ void* planificar_prioridades()
             if (mejor_ready != NULL && peor_running != NULL && 
                 mejor_ready->prioridad < peor_running->prioridad) {
                 desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
+                continue;
             }
             
         }
@@ -140,7 +141,8 @@ void* aplicar_aging() {
     int intervalo = config_master->tiempo_aging;
 
     while (1) {
-        usleep(intervalo * 1000); // convertir a microsegundos
+        usleep(intervalo * 1000);
+        bool hubo_cambio = false;
 
         pthread_mutex_lock(&mutex_lista_ready);
         for (int i = 0; i < list_size(lista_ready); i++) {
@@ -154,9 +156,14 @@ void* aplicar_aging() {
                 q->pid,
                 prioridad_anterior,
                 q->prioridad);
+                hubo_cambio = true;
             }
         }
         pthread_mutex_unlock(&mutex_lista_ready);
+
+        if (hubo_cambio) {
+            sem_post(&(sem_corto_plazo));
+        }
     }
     return NULL;
 }
