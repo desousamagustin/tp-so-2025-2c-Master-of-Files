@@ -118,18 +118,7 @@ int fs_hash_clear_for_block(int phys_id) {
     return save_hash_index_to_file();
 }
 
-static int leer_metadata(const char* meta_path, uint32_t* tamanio_out){
-    FILE* f=fopen(meta_path,"r"); if(!f) return -1;
-    char line[256]; uint32_t tam=0;
-    while (fgets(line,sizeof line,f)) { sscanf(line,"TAMANIO=%u",&tam); }
-    fclose(f); if (tamanio_out) *tamanio_out=tam; return 0;
-}
-static int escribir_metadata(const char* meta_path, uint32_t tamanio){
-    FILE* f=fopen(meta_path,"w"); if(!f) return -1;
-    fprintf(f,"TAMANIO=%u\n",tamanio);
-    fprintf(f,"ESTADO=%s\n","WORK_IN_PROGRESS");
-    fclose(f); return 0;
-}
+
 
 static int path_exists_file(const char* path) {
     struct stat st; return (stat(path, &st) == 0) && S_ISREG(st.st_mode);
@@ -202,18 +191,79 @@ static int find_physical_from_logical_path(const char* raiz, const char* logical
     return found;
 }
 
-static int reescribir_estado_metadata(const char* meta_path, const char* nuevo_estado) {
-    uint32_t tam = 0;
-    if (leer_metadata(meta_path, &tam) != 0) return -1;
+static int leer_metadata(const char* meta_path, uint32_t* tamanio_out){
+    FILE* f=fopen(meta_path,"r"); if(!f) return -1;
+    char line[256]; uint32_t tam=0;
+    while (fgets(line,sizeof line,f)) { sscanf(line,"TAMANIO=%u",&tam); }
+    fclose(f); if (tamanio_out) *tamanio_out=tam; return 0;
+}
 
+static int leer_estado_metadata(const char* meta_path, char* estado_out, size_t len) {
+    FILE* f = fopen(meta_path, "r");
+    if (!f) return -1;
+
+    char line[256];
+    int found = 0;
+
+    while (fgets(line, sizeof line, f)) {
+        char tmp[64];
+        if (sscanf(line, "ESTADO=%63s", tmp) == 1) {
+            strncpy(estado_out, tmp, len - 1);
+            estado_out[len - 1] = '\0';
+            found = 1;
+            break;
+        }
+    }
+    fclose(f);
+    return found ? 0 : -1;
+}
+
+
+static int escribir_metadata_con_blocks(const char* meta_path,
+                                        uint32_t tamanio,
+                                        const char* estado,
+                                        const char* logical_dir) {
     FILE* f = fopen(meta_path, "w");
     if (!f) return -1;
 
-    fprintf(f, "TAMANIO=%u\n", tam);
-    fprintf(f, "ESTADO=%s\n", (nuevo_estado ? nuevo_estado : "WORK_IN_PROGRESS"));
+    fprintf(f, "TAMANIO=%u\n", tamanio);
+    fprintf(f, "BLOCKS=[");
+
+    if (logical_dir != NULL) {
+        int BS   = fs_block_size();
+        int cant = (BS > 0) ? (int)(tamanio / BS) : 0;
+
+        int first = 1;
+        for (int logical_idx = 0; logical_idx < cant; ++logical_idx) {
+            char logical_path[PATH_MAX];
+            build_logical_filename(logical_path, sizeof logical_path,
+                                   logical_dir, logical_idx);
+
+            int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
+            if (phys_id < 0) continue;
+
+            if (!first) fprintf(f, ",");
+            fprintf(f, "%d", phys_id);
+            first = 0;
+        }
+    }
+
+    fprintf(f, "]\n");
+    fprintf(f, "ESTADO=%s\n", estado ? estado : "WORK_IN_PROGRESS");
+
     fclose(f);
     return 0;
 }
+
+
+
+static int reescribir_estado_metadata(const char* meta_path, const char* nuevo_estado,const char* logical_dir) {
+    uint32_t tam = 0;
+    if (leer_metadata(meta_path, &tam) != 0) return -1;
+
+    return escribir_metadata_con_blocks(meta_path, tam,nuevo_estado ? nuevo_estado : "WORK_IN_PROGRESS", logical_dir);
+}
+
 
 
 static bool read_exact(const char* path, void* buf, size_t n){
@@ -344,7 +394,7 @@ int fs_create_tag(const char* file, const char* tag) {
     }
 
     // metadata inicial: tamaño 0, estado WORK_IN_PROGRESS
-    if (escribir_metadata(metadata_path, 0u) != 0) {
+    if (escribir_metadata_con_blocks(metadata_path, 0u, "WORK_IN_PROGRESS", dir_logical) != 0) {
         log_error(logger_storage, "CREATE: no pude escribir %s (%s)", metadata_path, strerror(errno));
         fs_unlock();
         return -4;
@@ -389,7 +439,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
     if (out_delta_blocks) *out_delta_blocks = delta;
 
     if (delta == 0) {
-        escribir_metadata(meta_path, nuevo_tam);
+        escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
         fs_unlock();
         return 0;
     }
@@ -424,7 +474,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
                 return -5; 
             }
         }
-        escribir_metadata(meta_path, nuevo_tam);
+        escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
         fs_flush_bitmap();
         fs_unlock();
         return 0;
@@ -455,7 +505,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
             }
         }
     }
-    escribir_metadata(meta_path, nuevo_tam);
+    escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
     if (libero_algo) fs_flush_bitmap();
 
     fs_unlock();
@@ -479,6 +529,15 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque, const
         fs_unlock();
         return -1;
     }
+
+        char estado[64];
+    if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
+        if (strcmp(estado, "COMMITTED") == 0) {
+            fs_unlock();
+            return -3; 
+        }
+    }
+
     uint32_t tamanio = 0;
     if (leer_metadata(meta_path, &tamanio)!=0) { 
         fs_unlock();
@@ -719,7 +778,7 @@ int fs_tag_copy(const char* file_src, const char* tag_src,
         fs_unlock();
         return -2;
     }
-    if (escribir_metadata(meta_dst, tam) != 0) {
+    if (escribir_metadata_con_blocks(meta_dst, tam, "WORK_IN_PROGRESS", logical_dst) != 0) {
         fs_unlock();
         return -5;
     }
@@ -768,15 +827,17 @@ int fs_commit_tag(const char* file, const char* tag)
         fs_unlock();
         return -1;
     }
-    char dir_tag[PATH_MAX], meta_path[PATH_MAX];
-    snprintf(dir_tag,   sizeof dir_tag,   "%s/files/%s/%s", bitmap.raiz, file, tag);
+    char dir_tag[PATH_MAX], meta_path[PATH_MAX], logical_dir[PATH_MAX];
+    snprintf(dir_tag,   sizeof dir_tag,   "%s/files/%s/%s",             bitmap.raiz, file, tag);
     snprintf(meta_path, sizeof meta_path, "%s/files/%s/%s/metadata.config", bitmap.raiz, file, tag);
+    snprintf(logical_dir, sizeof logical_dir, "%s/files/%s/%s/logical_blocks",
+             bitmap.raiz, file, tag);
 
-    if (!path_exists_dir(dir_tag) || !path_exists_file(meta_path)) {
+    if (!path_exists_dir(dir_tag) || !path_exists_file(meta_path) || !path_exists_dir(logical_dir)) {
         fs_unlock();
         return -2;
     }
-    if (reescribir_estado_metadata(meta_path, "COMMITTED") != 0) {
+    if (reescribir_estado_metadata(meta_path, "COMMITTED", logical_dir) != 0) {
         fs_unlock();
         return -3;
     }
@@ -785,13 +846,14 @@ int fs_commit_tag(const char* file, const char* tag)
     return 0;
 }
 
+
 int fs_flush_tag(const char* file, const char* tag, int* out_synced)
 {
     fs_lock();
     if (out_synced) *out_synced = 0;
     if (!file || !tag || !*file || !*tag){
-    fs_unlock(); 
-    return -1;
+        fs_unlock(); 
+        return -1;
     }
 
     char logical_dir[PATH_MAX], meta_path[PATH_MAX];
@@ -802,12 +864,20 @@ int fs_flush_tag(const char* file, const char* tag, int* out_synced)
         fs_unlock();
         return -2;
     }
-    // Para cada bloque lógico, fsync del físico
+
+    char estado[64];
+    if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
+        if (strcmp(estado, "COMMITTED") == 0) {
+            fs_unlock();
+            return -3;  
+        }
+    }
+
     int synced = 0;
     DIR* d = opendir(logical_dir);
     if (!d) {
-    fs_unlock();
-    return -2;
+        fs_unlock();
+        return -2;
     }
 
     struct dirent* ent;
@@ -838,7 +908,6 @@ int fs_flush_tag(const char* file, const char* tag, int* out_synced)
     if (out_synced) *out_synced = synced;
     fs_unlock();
     return 0;
-
 }
 
 

@@ -192,6 +192,7 @@ void atender_worker(int sock)
             enviar_paquete(rta, sock);
         } break;
 
+
         case OP_FLUSH: {
             uint32_t qid = *(uint32_t*) list_get(args, 0);
             char* file = list_get(args, 1);
@@ -202,9 +203,16 @@ void atender_worker(int sock)
             retardo_por_bloques(synced);
 
             uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%u",
-                    sock, qid, file, tag, synced, status);
 
+            if (rc == -3) {
+                log_info(logger_storage,
+                        "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s RECHAZADO: tag COMMITTED",
+                        sock, qid, file, tag);
+            } else {
+                log_info(logger_storage,
+                        "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%u",
+                        sock, qid, file, tag, synced, status);
+            }
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
         } break;
