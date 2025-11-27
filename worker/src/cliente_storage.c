@@ -72,7 +72,11 @@ void* atender_storage(void* socket_st) {
                 
                 if(status == 0) {
                     pthread_mutex_lock(&mutex_contenido_de_pagina);
-                        memcpy(contenido_de_pagina, (char*) list_get(args_respuesta, 1),tam_pagina);
+                        memset(contenido_de_pagina,0,tam_pagina);
+                        char* src = (char*) list_get(args_respuesta, 1);
+
+                        
+                        memcpy(contenido_de_pagina,src,tam_pagina);
                     pthread_mutex_unlock(&mutex_contenido_de_pagina);
                 } 
 

@@ -50,6 +50,7 @@ typedef struct {
 
 typedef struct {
     uint32_t pid;
+    char* file_tag;
     t_list* paginas;
 } t_tabla_paginas;
 

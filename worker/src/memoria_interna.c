@@ -38,7 +38,6 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag_s)
 }
 
 t_tabla_paginas* get_tabla_paginas(uint32_t pid) {
-   
     t_list_iterator *i_tps = list_iterator_create(tablas_paginas);
     t_tabla_paginas *tp;
 
@@ -56,9 +55,10 @@ t_tabla_paginas* get_tabla_paginas(uint32_t pid) {
     return NULL;
 }
 
-void crear_tabla_paginas(uint32_t pid) {
+void crear_tabla_paginas(uint32_t pid,char* file_tag) {
     t_tabla_paginas* tabla = malloc(sizeof(t_tabla_paginas));
     tabla->pid = pid;
+    tabla->file_tag = strdup(file_tag);
     tabla->paginas = list_create();
 
     pthread_mutex_lock(&mutex_tablas_paginas);
@@ -97,6 +97,8 @@ void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
             log_info(logger_worker,"Numero de pagina liberado: %d",pagina->nro);
             list_iterator_remove(i_paginas);
             free(pagina);
+            //frames[frame].pagina =NULL;
+            frames[frame].libre = 1;
             log_info(logger_worker,"Se liberó la página asociada al frame víctima.");
             contador_paginas--;
         } 
@@ -177,7 +179,7 @@ bool esta_modificada(uint32_t frame_elegido) {
 }
 
 char* leer_contenido_pagina(uint32_t frame) {
-    char* contenido_leido = calloc(tam_pagina,1);
+    char* contenido_leido = calloc(tam_pagina + 1,1);
     uint32_t dir_fisica = frame * tam_pagina;
     char* puntero_memoria = (char*)memoria_interna + dir_fisica;
 
@@ -195,12 +197,15 @@ void enviar_contenido_a_storage(uint32_t pid,char* file_tag_s,uint32_t nro_pag, 
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
     agregar_a_paquete(paquete, &nro_pag, sizeof(uint32_t));
-    agregar_a_paquete(paquete, contenido_victima, sizeof(strlen(contenido_victima) + 1));
+    agregar_a_paquete(paquete, contenido_victima, tam_pagina);
+
+    log_info(logger_worker,"VOY A ENVIAR A STORAGE: %s", contenido_victima);
 
     enviar_paquete(paquete, socket_storage);
     eliminar_paquete(paquete);
     eliminar_file_tag(file_tag);
     free(contenido_victima);
+    //free(file_tag_s);
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
@@ -283,7 +288,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     // 2. Verifico si existe la tabla de páginas de ese FILE:TAG
     if (!existe_tabla_paginas(pid)) {
-        crear_tabla_paginas(pid);
+        crear_tabla_paginas(pid,file_tag_s);
         log_info(logger_worker,"Tabla de páginas creada para el Query ID: %d",pid);
     }
 
@@ -332,7 +337,10 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
         if(p_modificada) {
             log_info(logger_worker,"La víctima se encontraba modificada. Enviando contenido a Storage...");
             char* contenido_victima = leer_contenido_pagina(frame);
-            enviar_contenido_a_storage(pid,file_tag_s,nro_pagina,contenido_victima);
+            uint32_t nro_pagina_victima = frames[frame].pagina->nro;
+            char* file_tag_victima = strdup(get_tabla_paginas(frames[frame].pid)->file_tag);
+    
+            enviar_contenido_a_storage(pid,file_tag_victima,nro_pagina_victima,contenido_victima);
         }
 
         // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
@@ -345,7 +353,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     pedir_contenido_a_storage(nro_pagina,pid,file_tag_s);
 
     pthread_mutex_lock(&mutex_contenido_de_pagina);
-        if(strlen(contenido_de_pagina) == 0)
+        if(contenido_de_pagina == NULL)
             log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
         else {
             void* puntero_memoria = (char*)memoria_interna + dir_fisica;

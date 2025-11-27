@@ -127,6 +127,8 @@ void atender_worker(int sock)
             int rc = fs_write_block(file, tag, nro_logico, payload, (size_t)storage_runtime.block_size);
             retardo_por_bloques(1);
 
+            log_info(logger_storage,"RECIBIO STORAGE: %s", (char*) payload);
+
             uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
             log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=WRITE file=%s tag=%s block=%u status=%u",
                     sock, qid, file, tag, nro_logico, status);
@@ -155,6 +157,9 @@ void atender_worker(int sock)
 
             agregar_a_paquete(rta, &status, sizeof status);
             if (status == 0) agregar_a_paquete(rta, buffer, BS);
+
+            log_info(logger_storage,"ENVIARÁ STORAGE: %s", (char*) buffer);
+
             enviar_paquete(rta, sock);
             free(buffer);
         } break;
