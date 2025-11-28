@@ -281,6 +281,7 @@ uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
 
 uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,uint32_t* pagina_anterior,bool operacion) {
     uint32_t nro_pagina, offset, direccion_fisica,frame_elegido;
+    t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
     
     // 1. Separo en n° de página y offset la dirección lógica
     nro_pagina = dir_logica / tam_pagina;
@@ -294,7 +295,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
-        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Page FAULT");
+        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
         
         manejar_page_fault(pid,nro_pagina,&frame_elegido,file_tag_s,operacion);
     }
@@ -315,12 +316,14 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     aplicar_retardo();
     
+    free(file_tag_s);
     return direccion_fisica;
 }
 
 void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido,char* file_tag_s,bool operacion) {
     uint32_t frame;
     bool p_modificada;
+    t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
     
     // 1. Busco frame libre en el bitmap
     frame = buscar_frame_libre();
@@ -343,8 +346,13 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             enviar_contenido_a_storage(pid,file_tag_victima,nro_pagina_victima,contenido_victima);
         }
 
+        // Hacer doble click aca. Estoy limpiando la pagina que estaba antes?
+
         // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
         actualizar_tabla_paginas(frames[frame].pid,frame);
+
+        log_info(logger_worker,"Query <%d>: Se libera el Marco: <%d> perteneciente al - File: <%s> - Tag: <%s>",pid,frame,file_tag_separado->file,file_tag_separado->tag);
+        log_info(logger_worker,"## Query <%d>: Se remplaza la página <%d> por la <%d>",pid,frames[frame].pagina->nro,nro_pagina);
     }
 
     // 6. Cargo nueva página
@@ -385,8 +393,13 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     frames[frame].pagina = nueva_pagina;
 
+    log_info(logger_worker,"Query <%d>: Memoria Add - File: <%s> - Tag: <%s> - Página: <%d> - Marco: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina,frame);
+
     // 7. Actualizar tabla de páginas página nueva y los campos en frames[frame]
     *frame_elegido = frame;
     frames[frame].libre = 0;
     frames[frame].pid = pid;
+
+    log_info(logger_worker,"Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>",pid,*frame_elegido,nro_pagina,file_tag_separado->file,file_tag_separado->tag);
+    free(file_tag_separado);
 }
