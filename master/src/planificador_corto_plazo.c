@@ -54,31 +54,36 @@ void crear_hilo_aging() {
 
 void* planificar_fifo()
 {
-	log_info(logger_master, "FIFO corto plazo");
+    log_info(logger_master, "FIFO corto plazo");
     
     while (1)
     {
+        // Despertarse por algún evento
         sem_wait(&sem_corto_plazo);
-        sem_wait(&sem_worker_libre);
 
-
+        // Ver si hay algo para ejecutar
         pthread_mutex_lock(&mutex_lista_ready);
-		int cant_procesos_ready = list_size(lista_ready);
+        int cant_ready = list_size(lista_ready);
         pthread_mutex_unlock(&mutex_lista_ready);
-        
-        if(cant_procesos_ready > 0){
 
-            pthread_mutex_lock(&mutex_lista_ready);
-            t_query * query = list_remove(lista_ready, 0);
-            pthread_mutex_unlock(&mutex_lista_ready);
-
-            pasar_ready_a_running(query);
-            enviar_query_a_worker(query);
+        if (cant_ready == 0) {
+            // No hay nada para planificar → seguir esperando
+            continue;
         }
 
-    }
-    return NULL;
+        // Ahora sí puedo pedir un worker libre
+        sem_wait(&sem_worker_libre);
 
+        // Sacar la query de ready
+        pthread_mutex_lock(&mutex_lista_ready);
+        t_query* query = list_remove(lista_ready, 0);
+        pthread_mutex_unlock(&mutex_lista_ready);
+
+        pasar_ready_a_running(query);
+        enviar_query_a_worker(query);
+    }
+
+    return NULL;
 }
 
 void* planificar_prioridades()

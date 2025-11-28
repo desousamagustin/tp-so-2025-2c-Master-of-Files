@@ -158,7 +158,6 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
         pasar_running_a_exit(query_asociada);
         avisar_error_query(query_asociada);
         sem_post(&sem_corto_plazo);
-        sem_post(&sem_worker_libre);
     }
 
     if (worker_desconectado->id_worker != NULL){
