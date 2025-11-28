@@ -419,7 +419,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     log_info(logger_worker,"Query <%d>: Memoria Add - File: <%s> - Tag: <%s> - Página: <%d> - Marco: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina,frame);
 
-    // 7. Actualizar tabla de páginas página nueva y los campos en frames[frame]
     *frame_elegido = frame;
     frames[frame].libre = 0;
     frames[frame].pid = pid;
