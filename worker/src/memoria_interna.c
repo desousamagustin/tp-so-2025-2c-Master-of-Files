@@ -281,7 +281,6 @@ uint32_t obtener_direccion_fisica(uint32_t nro_frame,uint32_t offset) {
 
 uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_tag_s,uint32_t* pagina_anterior,bool operacion) {
     uint32_t nro_pagina, offset, direccion_fisica,frame_elegido;
-    t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
     
     // 1. Separo en n° de página y offset la dirección lógica
     nro_pagina = dir_logica / tam_pagina;
@@ -290,18 +289,19 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
     // 2. Verifico si existe la tabla de páginas de ese FILE:TAG
     if (!existe_tabla_paginas(pid)) {
         crear_tabla_paginas(pid,file_tag_s);
-        log_info(logger_worker,"Tabla de páginas creada para el Query ID: %d",pid);
+        log_info(logger_worker,"Tabla de páginas creada para el Query ID: <%d>",pid);
     }
 
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
-        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
+        if(nro_pagina != (*pagina_anterior)) {
+            t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
+            log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
+            free(file_tag_separado);
+        }
         
         manejar_page_fault(pid,nro_pagina,&frame_elegido,file_tag_s,operacion);
     }
-    else
-        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Page HIT");
-    
 
     // 4. Calculo la dirección física
     direccion_fisica = obtener_direccion_fisica(frame_elegido,offset);
@@ -316,7 +316,6 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     aplicar_retardo();
     
-    free(file_tag_s);
     return direccion_fisica;
 }
 
@@ -330,7 +329,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     // 2. Si no hay frame libre, elijo una víctima. Ejecuto algoritmo de reemplazo
     if(frame == (cantidad_frames + 1)) {
-        log_info(logger_worker,"No hay frame libre. Buscando una víctima...");
         frame = ejecutar_algoritmo_reemplazo(pid,nro_pagina);
 
         // 3. Verifico si la víctima estaba modificada
@@ -338,7 +336,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
         // 4. Si está modificada, leo el contenido de esa página víctima y lo envío a Storage
         if(p_modificada) {
-            log_info(logger_worker,"La víctima se encontraba modificada. Enviando contenido a Storage...");
+            log_info(logger_worker,"La Página víctima: <%d> se encontraba modificada. Enviando su contenido a Storage...");
             char* contenido_victima = leer_contenido_pagina(frame);
             uint32_t nro_pagina_victima = frames[frame].pagina->nro;
             char* file_tag_victima = strdup(get_tabla_paginas(frames[frame].pid)->file_tag);
@@ -346,7 +344,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             enviar_contenido_a_storage(pid,file_tag_victima,nro_pagina_victima,contenido_victima);
         }
 
-        // Hacer doble click aca. Estoy limpiando la pagina que estaba antes?
+        // Hacer doble click aca. Estoy limpiando la pagina víctima?
 
         // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
         actualizar_tabla_paginas(frames[frame].pid,frame);
@@ -362,8 +360,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     pthread_mutex_lock(&mutex_contenido_de_pagina);
         if(contenido_de_pagina == NULL){
-
-            log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
             char* bloque_nulo = malloc(tam_pagina);
             memset(bloque_nulo,0,tam_pagina);
             void* puntero_memoria = (char*)memoria_interna + dir_fisica;
@@ -383,8 +379,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
         nueva_pagina->frame = frame;
         nueva_pagina->bit_presente = 1;
         nueva_pagina->bit_modificado = 0;
-        //if(operacion == 1) nueva_pagina->bit_modificado = 1; // 1: Escritura
-        //else if(operacion == 0) nueva_pagina->bit_modificado = 0; // 0: Lectura
         nueva_pagina->bit_uso = 1;
     
     pthread_mutex_lock(&mutex_tablas_paginas);
@@ -401,5 +395,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     frames[frame].pid = pid;
 
     log_info(logger_worker,"Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>",pid,*frame_elegido,nro_pagina,file_tag_separado->file,file_tag_separado->tag);
+    
     free(file_tag_separado);
 }
