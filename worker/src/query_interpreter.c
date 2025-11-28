@@ -341,6 +341,27 @@ void eliminar_file_tag(t_file_tag* file_tag){
     free(file_tag);
 }
 
+char* generar_string_contenido(char* contenido_sucio, uint32_t cant_bytes){
+
+    char* string_contenido = malloc(cant_bytes + 1);
+    
+    if (string_contenido == NULL) {
+        return NULL; 
+    }
+
+    for (int i = 0; i < cant_bytes; i++) {
+        if (contenido_sucio[i] == '\0') {
+            string_contenido[i] = ' '; 
+        } else {
+            string_contenido[i] = contenido_sucio[i];
+        }
+    }
+    
+    string_contenido[cant_bytes] = '\0';
+
+    return string_contenido;
+}
+
 // Implementación de cada instrucción
 
 void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
@@ -418,10 +439,12 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
 
     contenido_leido[bytes_a_leer] = '\0';
 
-    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_leer + 1,contenido_leido);
-    
+    char* contenido_string = generar_string_contenido(contenido_leido, bytes_a_leer);
+
+    log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_leer + 1, contenido_string);
+
     // Enviar contenido a Master
-    enviar_contenido_a_master(pid, instruccion, contenido_leido);
+    enviar_contenido_a_master(pid, instruccion, contenido_string);
 }
 
 
@@ -551,6 +574,9 @@ void ejecutar_end(uint32_t pid, uint32_t pc) {
     pthread_mutex_lock(&mutex_exit_query);
     exit_query = 1;
     pthread_mutex_unlock(&mutex_exit_query);
+
+    // Elimino todas las instrucciones que están en la lista instrucciones_queries
+    borrar_instrucciones_query(pid);
 
     t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
