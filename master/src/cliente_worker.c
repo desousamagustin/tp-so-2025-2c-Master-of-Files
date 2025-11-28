@@ -57,15 +57,14 @@ void master_atender_worker(void *socket)
 
                 reenviar_lectura_a_query_control(query_lectura,id_worker,file,tag,contenido);
 
-                log_info(logger_master, "MENSAJE DE LECTURA ENVIADO A QUERY CONTROL");
                 break;
             case RESPUESTA_DESALOJO_PRIORIDAD:
-                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+                //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
                 
                 break;
             case RESPUESTA_DESALOJO_ERROR:
-                log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+                //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"DESCONEXION");
                 break;
             case QUERY_FINALIZADA:
@@ -89,7 +88,7 @@ void master_atender_worker(void *socket)
 
                 break;
 			case -1:
-				log_error(logger_master, "WORKER se desconecto. Terminando servidor.\n");
+				log_info(logger_master, "WORKER se desconecto. Terminando servidor.\n");
 
                 manejar_desconexion_worker(nuevo_worker);
 
@@ -205,7 +204,7 @@ void desalojar_worker(t_query* query, op_code motivo){
 
     if(socket_worker_a_desalojar > 0){
 
-	    log_info(logger_master, "Pedido de desalojo");
+	    //log_info(logger_master, "Pedido de desalojo");
 
         t_paquete *paquete = crear_paquete(motivo);
         agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
