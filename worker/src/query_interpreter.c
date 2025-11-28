@@ -575,6 +575,9 @@ void ejecutar_end(uint32_t pid, uint32_t pc) {
     exit_query = 1;
     pthread_mutex_unlock(&mutex_exit_query);
 
+    // Elimino todas las instrucciones que están en la lista instrucciones_queries
+    borrar_instrucciones_query(pid);
+
     t_paquete* paquete = crear_paquete(QUERY_FINALIZADA);
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
