@@ -513,33 +513,34 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
 }
 
 
-int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque, const void* src, size_t len)
+int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const void* src, size_t len)
 {
-    fs_lock();
-    if(!file || !tag || !src) return -1;
     const int BS = fs_block_size();
-    if (BS<=0 || len != (size_t)BS) return -1;
+    if (!file || !tag || !src) return -1;
+    if (BS <= 0 || len != (size_t)BS) return -1;
+
+    fs_lock();
 
     char dir_tag[PATH_MAX], logical_dir[PATH_MAX], meta_path[PATH_MAX];
     snprintf(dir_tag,     sizeof dir_tag,     "%s/files/%s/%s", bitmap.raiz, file, tag);
     snprintf(logical_dir, sizeof logical_dir, "%s/files/%s/%s/logical_blocks", bitmap.raiz, file, tag);
     snprintf(meta_path,   sizeof meta_path,   "%s/files/%s/%s/metadata.config", bitmap.raiz, file, tag);
 
-    if(!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)) {
+    if (!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)) {
         fs_unlock();
         return -1;
     }
 
-        char estado[64];
+    char estado[64];
     if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
         if (strcmp(estado, "COMMITTED") == 0) {
             fs_unlock();
-            return -3; 
+            return -3;   
         }
     }
 
     uint32_t tamanio = 0;
-    if (leer_metadata(meta_path, &tamanio)!=0) { 
+    if (leer_metadata(meta_path, &tamanio) != 0) {
         fs_unlock();
         return -1;
     }
@@ -549,36 +550,94 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque, const
         fs_unlock();
         return -2;
     }
+
     char logical_path[PATH_MAX];
     build_logical_filename(logical_path, sizeof logical_path, logical_dir, (int)nro_bloque);
-    if(!path_exists_file(logical_path)) {
+    if (!path_exists_file(logical_path)) {
         fs_unlock();
         return -2;
     }
 
-    int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
+    int  phys_id;
+    char phys_path[PATH_MAX];
+    phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
     if (phys_id < 0) {
         fs_unlock();
         return -3;
     }
-    char phys_path[PATH_MAX];
     build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
 
-    FILE* f = fopen(phys_path, "r+b");   
-    if(!f) {
+    struct stat st_phys;
+    if (stat(phys_path, &st_phys) != 0) {
         fs_unlock();
         return -4;
     }
+
+    if (st_phys.st_nlink > 1) {
+        int new_phys = fs_alloc_block();
+        if (new_phys < 0) {
+            fs_unlock();
+            return -5;    
+        }
+
+        char new_phys_path[PATH_MAX];
+        build_physical_filename(new_phys_path, sizeof new_phys_path, bitmap.raiz, new_phys);
+
+        FILE* nf = fopen(new_phys_path, "wb");
+        if (!nf) {
+            fs_free_block(new_phys);
+            fs_unlock();
+            return -6;
+        }
+        size_t w = fwrite(src, 1, (size_t)BS, nf);
+        int err = ferror(nf);
+        fclose(nf);
+
+        if (w != (size_t)BS || err) {
+            fs_free_block(new_phys);
+            unlink(new_phys_path);
+            fs_unlock();
+            return -6;
+        }
+
+        if (link_logical_to_physical(bitmap.raiz, logical_dir, (int)nro_bloque, new_phys) != 0) {
+            fs_free_block(new_phys);
+            unlink(new_phys_path);
+            fs_unlock();
+            return -6;
+        }
+
+        struct stat st_old;
+        if (stat(phys_path, &st_old) == 0 && st_old.st_nlink == 1) {
+            fs_free_block(phys_id);
+            fs_hash_clear_for_block(phys_id);
+            unlink(phys_path); 
+        }
+
+        fs_hash_update_for_block(new_phys);
+        fs_flush_bitmap();
+        fs_unlock();
+        return 0;
+    }
+
+    FILE* f = fopen(phys_path, "r+b");
+    if (!f) {
+        fs_unlock();
+        return -4;
+    }
+
+    fseek(f, 0, SEEK_SET);
+
     size_t w = fwrite(src, 1, (size_t)BS, f);
     int err = ferror(f);
-
     fclose(f);
-    fs_hash_update_for_block(phys_id);
-    if (w != (size_t)BS || err) { 
+
+    if (w != (size_t)BS || err) {
         fs_unlock();
         return -4;
     }
 
+    fs_hash_update_for_block(phys_id);
     fs_unlock();
     return 0;
 }
@@ -821,15 +880,13 @@ int fs_tag_copy(const char* file_src, const char* tag_src,
 
 int fs_commit_tag(const char* file, const char* tag)
 {
+    if (!file || !tag || !*file || !*tag) return -1;
+
     fs_lock();
 
-    if (!file || !tag || !*file || !*tag) {
-        fs_unlock();
-        return -1;
-    }
     char dir_tag[PATH_MAX], meta_path[PATH_MAX], logical_dir[PATH_MAX];
-    snprintf(dir_tag,   sizeof dir_tag,   "%s/files/%s/%s",             bitmap.raiz, file, tag);
-    snprintf(meta_path, sizeof meta_path, "%s/files/%s/%s/metadata.config", bitmap.raiz, file, tag);
+    snprintf(dir_tag,     sizeof dir_tag,     "%s/files/%s/%s",             bitmap.raiz, file, tag);
+    snprintf(meta_path,   sizeof meta_path,   "%s/files/%s/%s/metadata.config", bitmap.raiz, file, tag);
     snprintf(logical_dir, sizeof logical_dir, "%s/files/%s/%s/logical_blocks",
              bitmap.raiz, file, tag);
 
@@ -837,14 +894,89 @@ int fs_commit_tag(const char* file, const char* tag)
         fs_unlock();
         return -2;
     }
+
+    char estado[64];
+    if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
+        if (strcmp(estado, "COMMITTED") == 0) {
+            fs_unlock();
+            return -3;
+        }
+    }
+
+    uint32_t tamanio = 0;
+    if (leer_metadata(meta_path, &tamanio) != 0) {
+        fs_unlock();
+        return -2;
+    }
+
+    const int BS = fs_block_size();
+    if (BS <= 0) {
+        fs_unlock();
+        return -2;
+    }
+
+    int cant_bloques = (int)(tamanio / BS);
+    bool libero_algo = false;
+
+    for (int logical_idx = 0; logical_idx < cant_bloques; ++logical_idx) {
+        char logical_path[PATH_MAX];
+        build_logical_filename(logical_path, sizeof logical_path, logical_dir, logical_idx);
+        if (!path_exists_file(logical_path)) continue;
+
+        int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
+        if (phys_id < 0) continue;
+
+        char md5_hex[MD5_HEX_LEN + 1];
+        if (compute_block_md5_file(phys_id, md5_hex) != 0) continue;
+
+        int existing_phys = -1;
+        for (int i = 0; i < hash_count; ++i) {
+            if (hash_index && hash_index[i] && strcmp(hash_index[i], md5_hex) == 0) {
+                existing_phys = i;
+                break;
+            }
+        }
+
+        if (existing_phys == -1) {
+            free(hash_index[phys_id]);
+            hash_index[phys_id] = strdup(md5_hex);
+            save_hash_index_to_file();
+            continue;
+        }
+
+        if (existing_phys == phys_id) {
+            continue;
+        }
+
+        char old_phys_path[PATH_MAX];
+        build_physical_filename(old_phys_path, sizeof old_phys_path, bitmap.raiz, phys_id);
+
+        if (link_logical_to_physical(bitmap.raiz, logical_dir, logical_idx, existing_phys) != 0) {
+            fs_unlock();
+            return -4;
+        }
+
+        struct stat st_old;
+        if (stat(old_phys_path, &st_old) == 0 && st_old.st_nlink == 1) {
+            fs_free_block(phys_id);
+            fs_hash_clear_for_block(phys_id);
+            unlink(old_phys_path);
+            libero_algo = true;
+        }
+
+    }
+
     if (reescribir_estado_metadata(meta_path, "COMMITTED", logical_dir) != 0) {
         fs_unlock();
-        return -3;
+        return -5;
     }
+
+    if (libero_algo) fs_flush_bitmap();
 
     fs_unlock();
     return 0;
 }
+
 
 
 int fs_flush_tag(const char* file, const char* tag, int* out_synced)
