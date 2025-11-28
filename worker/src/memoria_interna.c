@@ -353,8 +353,16 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     pedir_contenido_a_storage(nro_pagina,pid,file_tag_s);
 
     pthread_mutex_lock(&mutex_contenido_de_pagina);
-        if(contenido_de_pagina == NULL)
+        if(contenido_de_pagina == NULL){
+
             log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
+            char* bloque_nulo = malloc(tam_pagina);
+            memset(bloque_nulo,0,tam_pagina);
+            void* puntero_memoria = (char*)memoria_interna + dir_fisica;
+            memcpy(puntero_memoria,bloque_nulo,tam_pagina);
+            free(bloque_nulo);
+        }
+            
         else {
             void* puntero_memoria = (char*)memoria_interna + dir_fisica;
             memcpy(puntero_memoria,contenido_de_pagina,tam_pagina);
