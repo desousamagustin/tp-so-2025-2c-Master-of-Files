@@ -219,10 +219,7 @@ static int leer_estado_metadata(const char* meta_path, char* estado_out, size_t 
 }
 
 
-static int escribir_metadata_con_blocks(const char* meta_path,
-                                        uint32_t tamanio,
-                                        const char* estado,
-                                        const char* logical_dir) {
+static int escribir_metadata_con_blocks(const char* meta_path, uint32_t tamanio,const char* estado,const char* logical_dir) {
     FILE* f = fopen(meta_path, "w");
     if (!f) return -1;
 
@@ -334,7 +331,6 @@ bool fs_flush_bitmap(void){
 
 
 
-// Cuenta si el bloque físico sigue referenciado por algún otro link lógico del MISMO tag.
 static int physical_still_referenced_in_dir(const char* raiz, const char* logical_dir, int physical_id){
     char phys_path[PATH_MAX];
     build_physical_filename(phys_path, sizeof phys_path, raiz, physical_id);
@@ -362,7 +358,7 @@ int fs_create_tag(const char* file, const char* tag) {
     fs_lock();
     if (!file || !tag || !*file || !*tag || !storage_config || !storage_config->PUNTO_MONTAJE) {
         fs_unlock();
-        return -1; 
+        return FS_ERR_PARAMETROS_INVALIDOS; 
     }
 
     char dir_tag[PATH_MAX];
@@ -383,27 +379,27 @@ int fs_create_tag(const char* file, const char* tag) {
 
     if (path_exists_dir(dir_tag)) {
         fs_unlock();
-        return -2;
+        return FS_ERR_FILE_TAG_EXISTENTE;
     }
 
     // Crear estructura de directorios
     if (mkdirs(dir_logical, 0755) != 0) {
         log_error(logger_storage, "CREATE: no pude crear %s (%s)", dir_logical, strerror(errno));
         fs_unlock();
-        return -3;
+        return FS_ERR_INVALID_PATH;
     }
 
     // metadata inicial: tamaño 0, estado WORK_IN_PROGRESS
     if (escribir_metadata_con_blocks(metadata_path, 0u, "WORK_IN_PROGRESS", dir_logical) != 0) {
         log_error(logger_storage, "CREATE: no pude escribir %s (%s)", metadata_path, strerror(errno));
         fs_unlock();
-        return -4;
+        return FS_ERR_ERROR_ESCRITURA;
     }
 
     log_info(logger_storage, "[STORAGE] fs_create_tag OK file=%s tag=%s", file, tag);
 
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* out_delta_blocks)
@@ -414,7 +410,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
 
     const int BS = fs_block_size();
     if (BS <= 0) { fs_unlock(); return -1; }
-    if (nuevo_tam % (uint32_t)BS != 0) { fs_unlock(); return -3; } // tamaño inválido
+    if (nuevo_tam % (uint32_t)BS != 0) { fs_unlock(); return FS_ERR_TAMANIO_INVALIDO; } // tamaño inválido
 
     // Paths base
     char dir_tag[PATH_MAX], logical_dir[PATH_MAX], meta_path[PATH_MAX];
@@ -424,13 +420,13 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
 
     if (!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)) {
         fs_unlock(); 
-        return -2; 
+        return FS_ERR_INVALID_PATH; 
     }
 
     uint32_t tamanio_actual = 0;
     if (leer_metadata(meta_path, &tamanio_actual) != 0) {
         fs_unlock(); 
-        return -2;
+        return FS_ERR_INVALID_PATH;
     }
 
     int bloques_act = (int)(tamanio_actual / BS);
@@ -441,7 +437,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
     if (delta == 0) {
         escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
         fs_unlock();
-        return 0;
+        return FS_OK;
     }
 
     // =========== AGRANDAR ===========
@@ -458,7 +454,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
                 }
                 fs_flush_bitmap();
                 fs_unlock();
-                return -4; // sin espacio
+                return FS_ERR_ESPACIO_INSUFICIENTE; // sin espacio
             }
             if (link_logical_to_physical(bitmap.raiz, logical_dir, bloques_act + k, phys) != 0) {
                 fs_free_block(phys);
@@ -471,13 +467,13 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
                 }
                 fs_flush_bitmap();
                 fs_unlock();
-                return -5; 
+                return FS_ERR_GENERIC; 
             }
         }
         escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
         fs_flush_bitmap();
         fs_unlock();
-        return 0;
+        return FS_OK;
     }
 
     // =========== ACHICAR ===========
@@ -509,7 +505,7 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
     if (libero_algo) fs_flush_bitmap();
 
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 
@@ -528,34 +524,34 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
 
     if (!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)) {
         fs_unlock();
-        return -1;
+        return FS_ERR_FILE_TAG_INEXISTENTE;
     }
 
     char estado[64];
     if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
         if (strcmp(estado, "COMMITTED") == 0) {
             fs_unlock();
-            return -3;   
+            return FS_ERR_TAG_COMMITEADO;   
         }
     }
 
     uint32_t tamanio = 0;
     if (leer_metadata(meta_path, &tamanio) != 0) {
         fs_unlock();
-        return -1;
+        return FS_ERR_TAMANIO_INVALIDO;
     }
 
     int max_bloques = (int)(tamanio / BS);
     if ((int)nro_bloque < 0 || (int)nro_bloque >= max_bloques) {
         fs_unlock();
-        return -2;
+        return FS_ERR_TAMANIO_INVALIDO;
     }
 
     char logical_path[PATH_MAX];
     build_logical_filename(logical_path, sizeof logical_path, logical_dir, (int)nro_bloque);
     if (!path_exists_file(logical_path)) {
         fs_unlock();
-        return -2;
+        return FS_ERR_TAMANIO_INVALIDO;
     }
 
     int  phys_id;
@@ -563,21 +559,21 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
     phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
     if (phys_id < 0) {
         fs_unlock();
-        return -3;
+        return FS_ERR_GENERIC;
     }
     build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
 
     struct stat st_phys;
     if (stat(phys_path, &st_phys) != 0) {
         fs_unlock();
-        return -4;
+        return FS_ERR_GENERIC;
     }
 
     if (st_phys.st_nlink > 1) {
         int new_phys = fs_alloc_block();
         if (new_phys < 0) {
             fs_unlock();
-            return -5;    
+            return FS_ERR_ERROR_RESERVANDO_BLOQUE;    
         }
 
         char new_phys_path[PATH_MAX];
@@ -587,7 +583,7 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         if (!nf) {
             fs_free_block(new_phys);
             fs_unlock();
-            return -6;
+            return FS_ERR_ERROR_LIBERANDO_BLOQUE;
         }
         size_t w = fwrite(src, 1, (size_t)BS, nf);
         int err = ferror(nf);
@@ -597,14 +593,14 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
             fs_free_block(new_phys);
             unlink(new_phys_path);
             fs_unlock();
-            return -6;
+            return FS_ERR_ERROR_LIBERANDO_BLOQUE;
         }
 
         if (link_logical_to_physical(bitmap.raiz, logical_dir, (int)nro_bloque, new_phys) != 0) {
             fs_free_block(new_phys);
             unlink(new_phys_path);
             fs_unlock();
-            return -6;
+            return FS_ERR_ERROR_LIBERANDO_BLOQUE;
         }
 
         struct stat st_old;
@@ -617,13 +613,13 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         fs_hash_update_for_block(new_phys);
         fs_flush_bitmap();
         fs_unlock();
-        return 0;
+        return FS_OK;
     }
 
     FILE* f = fopen(phys_path, "r+b");
     if (!f) {
         fs_unlock();
-        return -4;
+        return FS_ERR_GENERIC;
     }
 
     fseek(f, 0, SEEK_SET);
@@ -634,12 +630,12 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
 
     if (w != (size_t)BS || err) {
         fs_unlock();
-        return -4;
+        return FS_ERR_GENERIC;
     }
 
     fs_hash_update_for_block(phys_id);
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* dst, size_t len)
@@ -647,12 +643,12 @@ int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* 
     fs_lock();
     if(!file || !tag || !dst) {
     fs_unlock();
-    return -1;
+    return FS_ERR_FILE_TAG_INEXISTENTE;
     }
     const int BS = fs_block_size();
     if (BS<=0 || len != (size_t)BS) {
     fs_unlock();
-    return -1;
+    return FS_ERR_FILE_TAG_INEXISTENTE;
     }
 
     char dir_tag[PATH_MAX], logical_dir[PATH_MAX], meta_path[PATH_MAX];
@@ -662,33 +658,33 @@ int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* 
 
     if(!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)){
         fs_unlock();
-        return -1;
+        return FS_ERR_FILE_TAG_INEXISTENTE;
     }
     uint32_t tamanio = 0;
     if (leer_metadata(meta_path, &tamanio)!=0) {
     fs_unlock();
-    return -1;
+    return FS_ERR_FILE_TAG_INEXISTENTE;
     }
 
     int max_bloques = (int)(tamanio / BS);
 
     if ((int)nro_bloque < 0 || (int)nro_bloque >= max_bloques) {
     fs_unlock();
-    return -2;
+    return FS_ERR_TAMANIO_INVALIDO;
     }
     // Resolver el link lógico -> bloque físico
     char logical_path[PATH_MAX];
     build_logical_filename(logical_path, sizeof logical_path, logical_dir, (int)nro_bloque);
     if(!path_exists_file(logical_path)) {
     fs_unlock();
-    return -2;
+    return FS_ERR_TAMANIO_INVALIDO;
     }
 
     int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
 
     if (phys_id < 0) {
     fs_unlock();
-    return -3;
+    return FS_ERR_GENERIC;
     }
     // Abrir el bloque físico y leer BLOCK_SIZE bytes
     char phys_path[PATH_MAX];
@@ -698,7 +694,7 @@ int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* 
 
     if(!f){
     fs_unlock();
-    return -4;
+    return FS_ERR_ERROR_MANIPULANDO_ARCHIVO;
     }
 
     size_t r = fread(dst, 1, (size_t)BS, f);
@@ -708,11 +704,11 @@ int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* 
     
     if (r != (size_t)BS || err) {
     fs_unlock();
-    return -4;
+    return FS_ERR_ERROR_MANIPULANDO_ARCHIVO;
     }
 
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 int fs_delete_tag(const char* file, const char* tag, int* out_freed_blocks)
@@ -722,12 +718,12 @@ int fs_delete_tag(const char* file, const char* tag, int* out_freed_blocks)
     if (out_freed_blocks) *out_freed_blocks = 0;
     if (!file || !tag || !*file || !*tag) {
     fs_unlock();
-    return -1;
+    return FS_ERR_FILE_TAG_INEXISTENTE;
     }
     const int BS = fs_block_size();
     if (BS <= 0) {
     fs_unlock();
-    return -1;
+    return FS_ERR_GENERIC;
     }
     // Paths base
     char dir_tag[PATH_MAX], logical_dir[PATH_MAX], meta_path[PATH_MAX];
@@ -737,14 +733,14 @@ int fs_delete_tag(const char* file, const char* tag, int* out_freed_blocks)
 
     if (!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)) {
         fs_unlock();
-        return -2;
+        return FS_ERR_DIRECTORIO_INEXISTENTE;
     }
     int freed = 0;
 
     DIR* d = opendir(logical_dir);
     if (!d) {
         fs_unlock();
-        return -2;
+        return FS_ERR_ERROR_MANIPULANDO_ARCHIVO;
     }
 
     struct dirent* ent;
@@ -790,18 +786,17 @@ int fs_delete_tag(const char* file, const char* tag, int* out_freed_blocks)
 
     if (out_freed_blocks) *out_freed_blocks = freed;
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
-int fs_tag_copy(const char* file_src, const char* tag_src,
-                const char* file_dst, const char* tag_dst)
+int fs_tag_copy(const char* file_src, const char* tag_src, const char* file_dst, const char* tag_dst)
 {
     fs_lock();
 
     if (!file_src || !tag_src || !file_dst || !tag_dst ||
         !*file_src || !*tag_src || !*file_dst || !*tag_dst) {
         fs_unlock();
-        return -1;
+        return FS_ERR_PARAMETROS_INVALIDOS;
     }
 
     // Paths origen
@@ -812,7 +807,7 @@ int fs_tag_copy(const char* file_src, const char* tag_src,
 
     if (!path_exists_dir(dir_src) || !path_exists_dir(logical_src) || !path_exists_file(meta_src)) {
         fs_unlock();
-        return -2; 
+        return FS_ERR_DIRECTORIO_INEXISTENTE; 
     }
 
     // Paths destino
@@ -823,29 +818,29 @@ int fs_tag_copy(const char* file_src, const char* tag_src,
 
     if (path_exists_dir(dir_dst)) {
         fs_unlock();
-        return -3; // dst ya existe
+        return FS_ERR_FILE_TAG_EXISTENTE; // dst ya existe
     }
 
     // Crear estructura destino
     if (mkdirs(logical_dst, 0755) != 0) {
         fs_unlock();
-        return -4;
+        return FS_ERR_ERROR_CREANDO_DIRECTORIO;
     }
 
     uint32_t tam = 0;
     if (leer_metadata(meta_src, &tam) != 0) {
         fs_unlock();
-        return -2;
+        return FS_ERR_DIRECTORIO_INEXISTENTE;
     }
     if (escribir_metadata_con_blocks(meta_dst, tam, "WORK_IN_PROGRESS", logical_dst) != 0) {
         fs_unlock();
-        return -5;
+        return FS_ERR_GENERIC;
     }
 
     DIR* d = opendir(logical_src);
     if (!d) {
         fs_unlock();
-        return -2;
+        return FS_ERR_FILE_TAG_INEXISTENTE;
     }
 
     struct dirent* ent;
@@ -863,24 +858,24 @@ int fs_tag_copy(const char* file_src, const char* tag_src,
         if (phys_id < 0) {
             closedir(d);
             fs_unlock();
-            return -6;
+            return FS_ERR_ERROR_LINK;
         }
 
         if (link_logical_to_physical(bitmap.raiz, logical_dst, logical_idx, phys_id) != 0) {
             closedir(d);
             fs_unlock();
-            return -6;
+            return FS_ERR_ERROR_LINK;
         }
     }
     closedir(d);
 
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 int fs_commit_tag(const char* file, const char* tag)
 {
-    if (!file || !tag || !*file || !*tag) return -1;
+    if (!file || !tag || !*file || !*tag) return FS_ERR_PARAMETROS_INVALIDOS;
 
     fs_lock();
 
@@ -892,27 +887,27 @@ int fs_commit_tag(const char* file, const char* tag)
 
     if (!path_exists_dir(dir_tag) || !path_exists_file(meta_path) || !path_exists_dir(logical_dir)) {
         fs_unlock();
-        return -2;
+        return FS_ERR_FILE_TAG_INEXISTENTE;
     }
 
     char estado[64];
     if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
         if (strcmp(estado, "COMMITTED") == 0) {
             fs_unlock();
-            return -3;
+            return FS_ERR_TAG_COMMITEADO;
         }
     }
 
     uint32_t tamanio = 0;
     if (leer_metadata(meta_path, &tamanio) != 0) {
         fs_unlock();
-        return -2;
+        return FS_ERR_DIRECTORIO_INEXISTENTE;
     }
 
     const int BS = fs_block_size();
     if (BS <= 0) {
         fs_unlock();
-        return -2;
+        return FS_ERR_GENERIC;
     }
 
     int cant_bloques = (int)(tamanio / BS);
@@ -953,7 +948,7 @@ int fs_commit_tag(const char* file, const char* tag)
 
         if (link_logical_to_physical(bitmap.raiz, logical_dir, logical_idx, existing_phys) != 0) {
             fs_unlock();
-            return -4;
+            return FS_ERR_ERROR_LINK;
         }
 
         struct stat st_old;
@@ -968,13 +963,13 @@ int fs_commit_tag(const char* file, const char* tag)
 
     if (reescribir_estado_metadata(meta_path, "COMMITTED", logical_dir) != 0) {
         fs_unlock();
-        return -5;
+        return FS_ERR_ERROR_ESCRITURA;
     }
 
     if (libero_algo) fs_flush_bitmap();
 
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 
@@ -985,7 +980,7 @@ int fs_flush_tag(const char* file, const char* tag, int* out_synced)
     if (out_synced) *out_synced = 0;
     if (!file || !tag || !*file || !*tag){
         fs_unlock(); 
-        return -1;
+        return FS_ERR_PARAMETROS_INVALIDOS;
     }
 
     char logical_dir[PATH_MAX], meta_path[PATH_MAX];
@@ -994,14 +989,14 @@ int fs_flush_tag(const char* file, const char* tag, int* out_synced)
 
     if (!path_exists_dir(logical_dir) || !path_exists_file(meta_path)){
         fs_unlock();
-        return -2;
+        return FS_ERR_DIRECTORIO_INEXISTENTE;
     }
 
     char estado[64];
     if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
         if (strcmp(estado, "COMMITTED") == 0) {
             fs_unlock();
-            return -3;  
+            return FS_ERR_TAG_COMMITEADO;  
         }
     }
 
@@ -1009,7 +1004,7 @@ int fs_flush_tag(const char* file, const char* tag, int* out_synced)
     DIR* d = opendir(logical_dir);
     if (!d) {
         fs_unlock();
-        return -2;
+        return FS_ERR_DIRECTORIO_INEXISTENTE;
     }
 
     struct dirent* ent;
@@ -1039,7 +1034,7 @@ int fs_flush_tag(const char* file, const char* tag, int* out_synced)
 
     if (out_synced) *out_synced = synced;
     fs_unlock();
-    return 0;
+    return FS_OK;
 }
 
 
