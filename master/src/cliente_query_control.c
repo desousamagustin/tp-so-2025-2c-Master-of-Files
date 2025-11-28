@@ -17,7 +17,7 @@ void master_atender_query_control(void *socket)
         return;
     }
 
-    log_info(logger_master, "Handshake de respuesta enviado correctamente a QUERY CONTROL");
+    //log_info(logger_master, "Handshake de respuesta enviado correctamente a QUERY CONTROL");
 
 	while (1)
 	{
@@ -109,19 +109,19 @@ void manejar_desconexion_query_control(int socket) {
 
     switch (query->estado) {
         case READY:
-            log_info(logger_master, "Query %u READY -> EXIT", query->pid);
+            //log_info(logger_master, "Query %u READY -> EXIT", query->pid);
             pasar_ready_a_exit(query);
             break;
 
         case EXEC:
-            log_info(logger_master, "Query %u en EXEC -> solicitando desalojo al Worker", query->pid);
+            //log_info(logger_master, "Query %u en EXEC -> solicitando desalojo al Worker", query->pid);
             desalojar_worker(query,DESALOJAR_QUERY_ERROR);
             break;
         case EXIT:
-            log_info(logger_master, "Query %u ya estaba en EXIT", query->pid);
+            //log_info(logger_master, "Query %u ya estaba en EXIT", query->pid);
             break;
         default:
-            log_warning(logger_master, "Query %u tiene un estado desconocido: %d", query->pid, query->estado);
+            //log_warning(logger_master, "Query %u tiene un estado desconocido: %d", query->pid, query->estado);
             break;
     }
 }

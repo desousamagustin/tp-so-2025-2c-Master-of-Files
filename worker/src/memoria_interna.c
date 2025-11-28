@@ -55,6 +55,25 @@ t_tabla_paginas* get_tabla_paginas(uint32_t pid) {
     return NULL;
 }
 
+t_pagina* get_pagina_en_tabla(uint32_t pid,uint32_t nro_pagina) {
+    t_tabla_paginas* tp = get_tabla_paginas(pid);
+    t_list_iterator *i_paginas = list_iterator_create(tp->paginas);
+    t_pagina *pagina;
+
+    while (list_iterator_has_next(i_paginas)) {
+        pagina = list_iterator_next(i_paginas);
+
+        if (pagina->nro == nro_pagina) {
+            list_iterator_destroy(i_paginas);
+            return pagina;
+        }
+    }
+
+    list_iterator_destroy(i_paginas);
+
+    return NULL;
+}
+
 void crear_tabla_paginas(uint32_t pid,char* file_tag) {
     t_tabla_paginas* tabla = malloc(sizeof(t_tabla_paginas));
     tabla->pid = pid;
@@ -94,17 +113,21 @@ void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
         pagina = list_iterator_next(i_paginas);
 
         if (pagina->nro == frames[frame].pagina->nro) {
-            log_info(logger_worker,"Numero de pagina liberado: %d",pagina->nro);
-            list_iterator_remove(i_paginas);
-            free(pagina);
-            //frames[frame].pagina =NULL;
+            pagina->bit_presente = 0;
+            pagina->frame = -1;
+            pagina->bit_uso = 0;
+            pagina->bit_modificado = 0;
+            
             frames[frame].libre = 1;
-            log_info(logger_worker,"Se liberó la página asociada al frame víctima.");
             contador_paginas--;
+
+            list_iterator_remove(i_paginas);
         } 
                     
-        if(contador_paginas == 0) 
-            *borro_tp = 1;         
+        if(contador_paginas == 0) {
+            *borro_tp = 1;
+            return;
+        }
     }
 
     list_iterator_destroy(i_paginas);
@@ -289,18 +312,19 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
     // 2. Verifico si existe la tabla de páginas de ese FILE:TAG
     if (!existe_tabla_paginas(pid)) {
         crear_tabla_paginas(pid,file_tag_s);
-        log_info(logger_worker,"Tabla de páginas creada para el Query ID: %d",pid);
+        log_info(logger_worker,"Tabla de páginas creada para el Query ID: <%d>",pid);
     }
 
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
-        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Page FAULT");
+        if(nro_pagina != (*pagina_anterior)) {
+            t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
+            log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
+            free(file_tag_separado);
+        }
         
         manejar_page_fault(pid,nro_pagina,&frame_elegido,file_tag_s,operacion);
     }
-    else
-        if(nro_pagina != (*pagina_anterior)) log_info(logger_worker,"Page HIT");
-    
 
     // 4. Calculo la dirección física
     direccion_fisica = obtener_direccion_fisica(frame_elegido,offset);
@@ -321,13 +345,13 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido,char* file_tag_s,bool operacion) {
     uint32_t frame;
     bool p_modificada;
+    t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
     
     // 1. Busco frame libre en el bitmap
     frame = buscar_frame_libre();
 
     // 2. Si no hay frame libre, elijo una víctima. Ejecuto algoritmo de reemplazo
     if(frame == (cantidad_frames + 1)) {
-        log_info(logger_worker,"No hay frame libre. Buscando una víctima...");
         frame = ejecutar_algoritmo_reemplazo(pid,nro_pagina);
 
         // 3. Verifico si la víctima estaba modificada
@@ -335,16 +359,22 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
         // 4. Si está modificada, leo el contenido de esa página víctima y lo envío a Storage
         if(p_modificada) {
-            log_info(logger_worker,"La víctima se encontraba modificada. Enviando contenido a Storage...");
-            char* contenido_victima = leer_contenido_pagina(frame);
             uint32_t nro_pagina_victima = frames[frame].pagina->nro;
+            char* contenido_victima = leer_contenido_pagina(frame);
             char* file_tag_victima = strdup(get_tabla_paginas(frames[frame].pid)->file_tag);
+
+            log_info(logger_worker,"La Página víctima: <%d> se encontraba modificada. Enviando su contenido (%s) a Storage...",frames[frame].pagina->nro,contenido_victima);
     
             enviar_contenido_a_storage(pid,file_tag_victima,nro_pagina_victima,contenido_victima);
         }
 
+        // Hacer doble click aca. Estoy limpiando la pagina víctima?
+
         // 5. Actualizo la tabla de páginas de la víctima y de la página en el frame
+        log_info(logger_worker,"## Query <%d>: Se remplaza la página <%d> por la <%d>",pid,frames[frame].pagina->nro,nro_pagina);
         actualizar_tabla_paginas(frames[frame].pid,frame);
+
+        log_info(logger_worker,"Query <%d>: Se libera el Marco: <%d> perteneciente al - File: <%s> - Tag: <%s>",pid,frame,file_tag_separado->file,file_tag_separado->tag);
     }
 
     // 6. Cargo nueva página
@@ -354,8 +384,6 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     pthread_mutex_lock(&mutex_contenido_de_pagina);
         if(contenido_de_pagina == NULL){
-
-            log_info(logger_worker,"El contenido de la página, devuelto por Storage, está vacío");
             char* bloque_nulo = malloc(tam_pagina);
             memset(bloque_nulo,0,tam_pagina);
             void* puntero_memoria = (char*)memoria_interna + dir_fisica;
@@ -368,25 +396,34 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             memcpy(puntero_memoria,contenido_de_pagina,tam_pagina);
             memset(contenido_de_pagina,0,tam_pagina);
         }
+
+    t_pagina* pagina_traida = get_pagina_en_tabla(pid,nro_pagina);
+    
+    if(pagina_traida == NULL) {
+        pagina_traida = malloc(sizeof(t_pagina));
+        pagina_traida->nro = nro_pagina;
+
+        pthread_mutex_lock(&mutex_tablas_paginas);
+            list_add(get_tabla_paginas(pid)->paginas,pagina_traida);
+        pthread_mutex_unlock(&mutex_tablas_paginas);
+    }
+
+    pagina_traida->frame = frame;
+    pagina_traida->bit_presente = 1;
+    pagina_traida->bit_modificado = 0;
+    pagina_traida->bit_uso = 1;
+
+    frames[frame].pagina = pagina_traida;
+
     pthread_mutex_unlock(&mutex_contenido_de_pagina);
 
-    t_pagina* nueva_pagina = malloc(sizeof(t_pagina));
-        nueva_pagina->nro = nro_pagina;
-        nueva_pagina->frame = frame;
-        nueva_pagina->bit_presente = 1;
-        nueva_pagina->bit_modificado = 0;
-        //if(operacion == 1) nueva_pagina->bit_modificado = 1; // 1: Escritura
-        //else if(operacion == 0) nueva_pagina->bit_modificado = 0; // 0: Lectura
-        nueva_pagina->bit_uso = 1;
-    
-    pthread_mutex_lock(&mutex_tablas_paginas);
-        list_add(get_tabla_paginas(pid)->paginas,nueva_pagina);
-    pthread_mutex_unlock(&mutex_tablas_paginas);
+    log_info(logger_worker,"Query <%d>: Memoria Add - File: <%s> - Tag: <%s> - Página: <%d> - Marco: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina,frame);
 
-    frames[frame].pagina = nueva_pagina;
-
-    // 7. Actualizar tabla de páginas página nueva y los campos en frames[frame]
     *frame_elegido = frame;
     frames[frame].libre = 0;
     frames[frame].pid = pid;
+
+    log_info(logger_worker,"Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>",pid,*frame_elegido,nro_pagina,file_tag_separado->file,file_tag_separado->tag);
+    
+    free(file_tag_separado);
 }
