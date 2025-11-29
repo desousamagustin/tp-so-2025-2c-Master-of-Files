@@ -311,10 +311,43 @@ static int find_free_locked(void){
 int fs_alloc_block(void){
     pthread_mutex_lock(&bitmap.mx);
     int b = find_free_locked();
-    if (b!=-1) bit_set(bitmap.data, b);
+    if (b != -1) {
+        bit_set(bitmap.data, b);
+
+        char phys_path[PATH_MAX];
+        build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, b);
+
+        int fd = open(phys_path, O_RDWR | O_CREAT | O_TRUNC, 0644);
+        if (fd < 0) {
+            bit_clr(bitmap.data, b);
+            b = -1;
+        } else {
+            int bs = bitmap.bsize;
+            void* zeros = calloc(1, (size_t)bs);
+            if (!zeros) {
+                bit_clr(bitmap.data, b);
+                close(fd);
+                unlink(phys_path);
+                b = -1;
+            } else {
+                ssize_t w = write(fd, zeros, (size_t)bs);
+                free(zeros);
+                if (w != bs) {
+                    bit_clr(bitmap.data, b);
+                    close(fd);
+                    unlink(phys_path);
+                    b = -1;
+                } else {
+                    close(fd);
+                }
+            }
+        }
+    }
     pthread_mutex_unlock(&bitmap.mx);
     return b;
 }
+
+
 
 void fs_free_block(int block){
     if (block<=0 || block>=bitmap.total) return;
@@ -465,6 +498,8 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
                     if (p >= 0) fs_free_block(p);
                     unlink(lp);
                 }
+                log_error(logger_storage, "TRUNCATE: link fallo (file=%s tag=%s idx=%d phys=%d): %s",
+              file, tag, bloques_act + k, phys, strerror(errno));
                 fs_flush_bitmap();
                 fs_unlock();
                 return FS_ERR_GENERIC; 
@@ -478,29 +513,28 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
 
     // =========== ACHICAR ===========
     bool libero_algo = false;
-    for (int idx = bloques_nvo; idx < bloques_act; ++idx) {
-        char logical_path[PATH_MAX];
-        build_logical_filename(logical_path, sizeof logical_path, logical_dir, idx);
+for (int idx = bloques_nvo; idx < bloques_act; ++idx) {
+    char logical_path[PATH_MAX];
+    build_logical_filename(logical_path, sizeof logical_path, logical_dir, idx);
 
-        // Resolver físico de ese link lógico
-        int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
+    int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
 
-        unlink(logical_path);
+    if (phys_id >= 0) {
+        char phys_path[PATH_MAX];
+        build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
 
-        if (phys_id >= 0) {
-            char phys_path[PATH_MAX];
-            build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
-
-            struct stat st_phys;
-            if (stat(phys_path, &st_phys) == 0) {
-                if (st_phys.st_nlink == 1) {
-                    fs_free_block(phys_id);
-                    fs_hash_clear_for_block(phys_id); 
-                    libero_algo = true;
-                }
-            }
+        struct stat st_phys;
+        if (stat(phys_path, &st_phys) == 0 && st_phys.st_nlink == 1) {
+            // Este tag es el único que lo usa
+            fs_free_block(phys_id);
+            fs_hash_clear_for_block(phys_id);
+            libero_algo = true;
         }
     }
+
+    // recién ahora saco el link lógico
+    unlink(logical_path);
+}
     escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
     if (libero_algo) fs_flush_bitmap();
 
