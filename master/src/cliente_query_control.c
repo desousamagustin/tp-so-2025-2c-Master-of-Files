@@ -100,7 +100,7 @@ void manejar_desconexion_query_control(int socket) {
     int cantidad_workers_ejecutando = list_size(lista_running);
     pthread_mutex_unlock(&mutex_lista_running);
 
-    if(query->estado == "EXEC"){
+    if(query->estado == EXEC){
         cantidad_workers_ejecutando--;
     }
     log_info(logger_master,
