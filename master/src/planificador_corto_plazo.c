@@ -85,7 +85,6 @@ void* planificar_fifo()
 
     return NULL;
 }
-
 void* planificar_prioridades()
 {
    

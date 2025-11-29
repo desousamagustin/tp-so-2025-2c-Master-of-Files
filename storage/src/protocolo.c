@@ -80,8 +80,7 @@ void atender_worker(int sock)
         }
 
         t_paquete* rta = crear_paquete(op);
-        uint32_t status = 0;
-
+        int32_t status = 0;
         switch (op) {
 
         case OP_CREATE: {
@@ -89,9 +88,9 @@ void atender_worker(int sock)
             char* file = list_get(args, 1);
             char* tag  = list_get(args, 2);
 
-            uint32_t status = (fs_create_tag(file, tag) == 0) ? 0 : (uint32_t)-1;
+            status = fs_create_tag(file, tag);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=CREATE file=%s tag=%s status=%u",
+            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=CREATE file=%s tag=%s status=%d",
                     sock, qid, file, tag, status);
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -108,9 +107,9 @@ void atender_worker(int sock)
 
             retardo_por_bloques(delta_blocks < 0 ? -delta_blocks : delta_blocks);
 
-            uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
+            status = rc;
             log_info(logger_storage,
-            "[STORAGE] worker=%d qid=%u op=TRUNCATE file=%s tag=%s size=%u delta=%d status=%u",
+            "[STORAGE] worker=%d qid=%u op=TRUNCATE file=%s tag=%s size=%u delta=%d status=%d",
             sock, qid, file, tag, nuevo_tam, delta_blocks, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
@@ -129,8 +128,8 @@ void atender_worker(int sock)
 
             log_info(logger_storage,"RECIBIO STORAGE: %s", (char*) payload);
 
-            uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=WRITE file=%s tag=%s block=%u status=%u",
+            status = rc;
+            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=WRITE file=%s tag=%s block=%u status=%d",
                     sock, qid, file, tag, nro_logico, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
@@ -145,18 +144,18 @@ void atender_worker(int sock)
 
             int BS = storage_runtime.block_size;
             void* buffer = malloc(BS);
-            uint32_t status = 0;
+            status = FS_OK;
 
             int rc = buffer ? fs_read_block(file, tag, nro_logico, buffer, (size_t)BS) : -1;
-            status = (rc == 0) ? 0 : (uint32_t)-1;
+            status = rc;
 
             retardo_por_bloques(1);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=READ file=%s tag=%s block=%u size=%d status=%u",
+            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=READ file=%s tag=%s block=%u size=%d status=%d",
                     sock, qid, file, tag, nro_logico, BS, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
-            if (status == 0) agregar_a_paquete(rta, buffer, BS);
+            if (status == FS_OK) agregar_a_paquete(rta, buffer, BS);
 
             log_info(logger_storage,"ENVIARÁ STORAGE: %s", (char*) buffer);
 
@@ -173,8 +172,8 @@ void atender_worker(int sock)
             int rc = fs_delete_tag(file, tag, &freed);
             retardo_por_bloques(freed);
 
-            uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=DELETE file=%s tag=%s freed=%d status=%u",
+            status = rc;
+            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=DELETE file=%s tag=%s freed=%d status=%d",
                     sock, qid, file, tag, freed, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
@@ -188,14 +187,15 @@ void atender_worker(int sock)
             char* f_dst    =               list_get(args, 3);
             char* t_dst    =               list_get(args, 4);
 
-            uint32_t status = (fs_tag_copy(f_src, t_src, f_dst, t_dst) == 0) ? 0 : (uint32_t)-1;
+            status = fs_tag_copy(f_src, t_src, f_dst, t_dst);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=TAG %s:%s -> %s:%s status=%u",
+            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=TAG %s:%s -> %s:%s status=%d",
                     sock, qid, f_src, t_src, f_dst, t_dst, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
         } break;
+
 
         case OP_FLUSH: {
             uint32_t qid = *(uint32_t*) list_get(args, 0);
@@ -206,10 +206,17 @@ void atender_worker(int sock)
             int rc = fs_flush_tag(file, tag, &synced);
             retardo_por_bloques(synced);
 
-            uint32_t status = (rc == 0) ? 0 : (uint32_t)-1;
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%u",
-                    sock, qid, file, tag, synced, status);
+            status = rc;
 
+            if (status == FS_ERR_TAG_COMMITEADO) {
+                log_info(logger_storage,
+                        "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s RECHAZADO: tag COMMITTED",
+                        sock, qid, file, tag);
+            } else {
+                log_info(logger_storage,
+                        "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%d",
+                        sock, qid, file, tag, synced, status);
+            }
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
         } break;
@@ -219,9 +226,9 @@ void atender_worker(int sock)
             char* file = list_get(args, 1);
             char* tag  = list_get(args, 2);
 
-            uint32_t status = (fs_commit_tag(file, tag) == 0) ? 0 : (uint32_t)-1;
+            status = fs_commit_tag(file, tag);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=COMMIT file=%s tag=%s status=%u",
+            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=COMMIT file=%s tag=%s status=%d",
                     sock, qid, file, tag, status);
 
             agregar_a_paquete(rta, &status, sizeof status);
@@ -231,7 +238,7 @@ void atender_worker(int sock)
 
         default:
             log_warning(logger_storage, "[STORAGE] opcode desconocido: %d", op);
-            status = (uint32_t)-1;
+            status = FS_ERR_GENERIC;
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
             break;

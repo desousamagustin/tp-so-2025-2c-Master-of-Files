@@ -5,6 +5,26 @@
 #include <dirent.h>   
 #include <pthread.h>  
 
+typedef enum {
+    FS_OK                  = 0,
+    FS_ERR_GENERIC         = -1,
+    FS_ERR_FILE_TAG_INEXISTENTE       = -2,  // dir/tag/metadata inexistente
+    FS_ERR_TAMANIO_INVALIDO   = -3,  // truncate tamaño no múltiplo / bloque fuera de rango
+    FS_ERR_TAG_COMMITEADO  = -4,  // WRITE/FLUSH sobre tag COMMITTED
+    FS_ERR_FILE_TAG_EXISTENTE  = -5,  // create/tag sobre file:tag existente
+    FS_ERR_INVALID_PATH = -6,
+    FS_ERR_ERROR_ESCRITURA =  -7,
+    FS_ERR_PARAMETROS_INVALIDOS = -8,
+    FS_ERR_ESPACIO_INSUFICIENTE = -9,
+    FS_ERR_ERROR_RESERVANDO_BLOQUE = -10,
+    FS_ERR_ERROR_LIBERANDO_BLOQUE = -11,
+    FS_ERR_ERROR_MANIPULANDO_ARCHIVO = -12,
+    FS_ERR_ERROR_LINK = -13,
+    FS_ERR_DIRECTORIO_INEXISTENTE = -14,
+    FS_ERR_ERROR_CREANDO_DIRECTORIO = -15,
+} fs_status_t;
+
+
 // Retorna 0 si OK, <0 si error
 // - -1: parámetros inválidos
 // - -2: ya existe ese file:tag
