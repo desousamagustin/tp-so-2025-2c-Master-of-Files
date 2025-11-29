@@ -118,6 +118,7 @@ void leer_instrucciones_query(t_solicitud_query* solicitud_query) {
         instruccion->parametro[1] = NULL;
         instruccion->parametro[2] = NULL;
         instruccion->str_inst = NULL;
+        instruccion->pid = solicitud_query->pid;
 
         // Elimino el salto de línea al final, si existe
         line[strcspn(line, "\n")] = '\0';
