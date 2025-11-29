@@ -530,7 +530,7 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     while (list_iterator_has_next(i_paginas)) {
         pagina = list_iterator_next(i_paginas);
 
-        if (pagina->bit_modificado == 1) {
+        if (pagina->bit_presente && pagina->bit_modificado == 1) {
             char* contenido_victima = leer_contenido_pagina(pagina->frame);
             log_info(logger_worker,"Lo que leyo para el flush: %s",contenido_victima);
             enviar_contenido_a_storage(pid,instruccion->parametro[0],pagina->nro,contenido_victima);
