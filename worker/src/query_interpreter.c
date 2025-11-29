@@ -508,10 +508,22 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
 }
 
 void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
+    if (!instruccion || !instruccion->parametro[0])
+    {
+        log_error(logger_worker, "ejecutar_flush: instruccion o parametro NULL para PID %u", pid);
+        return;
+    }
+
     // Primero mandamos código de Flush a Storage
     t_paquete* paquete = crear_paquete(OP_FLUSH);
     t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
+    if (!file_tag)
+    {
+        log_error(logger_worker, "ejecutar_flush: file_tag NULL para instruccion %s y PID %u", instruccion->str_inst, pid);
+        eliminar_paquete(paquete);
+        return;
+    }
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete, file_tag->file, strlen(file_tag->file) + 1);
     agregar_a_paquete(paquete, file_tag->tag, strlen(file_tag->tag) + 1);
@@ -524,18 +536,49 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
 
     // Inician los Writes del Flush
     t_tabla_paginas* tabla = get_tabla_paginas(pid);
+    if (!tabla)
+    {
+        log_error(logger_worker, "ejecutar_flush: tabla de paginas NULL para PID %u", pid);
+        return;
+    }
+
+    if (!tabla->paginas)
+    {
+        log_warning(logger_worker, "ejecutar_flush: lista de paginas NULL para PID %u", pid);
+        return;
+    }
 
     t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
+    if (!i_paginas)
+    {
+        log_error(logger_worker, "ejecutar_flush: fallo al crear iterator para tabla->paginas PID %u", pid);
+        return;
+    }
+
     t_pagina *pagina;
 
     while (list_iterator_has_next(i_paginas)) {
         pagina = list_iterator_next(i_paginas);
 
-        if (pagina->bit_presente && pagina->bit_modificado == 1) {
-            char* contenido_victima = leer_contenido_pagina(pagina->frame);
-            log_info(logger_worker,"Lo que leyo para el flush: %s",contenido_victima);
-            enviar_contenido_a_storage(pid,instruccion->parametro[0],pagina->nro,contenido_victima);
-            
+        if (!pagina)
+        {
+            log_warning(logger_worker, "ejecutar_flush: pagina NULL encontrada en tabla->paginas PID %u", pid);
+            continue;
+        }
+
+        if (pagina->bit_presente && pagina->bit_modificado == 1)
+        {
+            char *contenido_victima = leer_contenido_pagina(pagina->frame);
+            if (contenido_victima)
+            {
+                log_info(logger_worker, "Contenido leído para flush (PID %u, Pagina %d): %s", pid, pagina->nro, contenido_victima);
+                enviar_contenido_a_storage(pid, instruccion->parametro[0], pagina->nro, contenido_victima);
+                //free(contenido_victima); // liberar memoria
+            }
+            else
+            {
+                log_warning(logger_worker, "Contenido NULL para pagina %d en PID %u", pagina->nro, pid);
+            }
         }
     }
 
