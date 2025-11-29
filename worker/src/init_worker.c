@@ -91,7 +91,7 @@ void init_memoria_interna() {
 void iniciar_semaforos(){
     sem_init(&sem_ejecutar_query, 0, 0);
     sem_init(&sem_seguir_ejecucion, 0, 0);
-    sem_init(&sem_contenido_pagina, 0, 1);
+    sem_init(&sem_contenido_pagina, 0, 0);
     sem_init(&sem_handshake_storage, 0, 0);
     sem_init(&sem_handshake_master, 0, 0);
     sem_init(&sem_tam_pagina, 0, 0);
