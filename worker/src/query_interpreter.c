@@ -243,7 +243,6 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc)
     // Ver si este log hay que hacerlo en write y read
     if (strcmp(instruccion->str_inst, "WRITE") != 0 || strcmp(instruccion->str_inst, "READ") != 0) log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 
-    sem_post(&sem_seguir_ejecucion);
 }
 
 op_code obtener_codigo_instruccion(const char* str) {
