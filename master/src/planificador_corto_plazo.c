@@ -25,7 +25,7 @@ void iniciar_planificador(){
     else if(strcmp(config_master->algoritmo_planificacion, "PRIORIDADES") == 0)
     {
         crear_hilo_planificador_prioridades();
-        crear_hilo_aging();
+        if (config_master->tiempo_aging > 0) crear_hilo_aging();
     }
     else
     {
