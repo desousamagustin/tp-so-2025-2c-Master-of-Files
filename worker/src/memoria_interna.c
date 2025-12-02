@@ -121,12 +121,11 @@ void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
             frames[frame].libre = 1;
             contador_paginas--;
 
-            list_iterator_remove(i_paginas);
+            //list_iterator_remove(i_paginas);
         } 
                     
         if(contador_paginas == 0) {
             *borro_tp = 1;
-            return;
         }
     }
 
