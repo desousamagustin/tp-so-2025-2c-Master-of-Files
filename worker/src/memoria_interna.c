@@ -120,8 +120,6 @@ void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
             
             frames[frame].libre = 1;
             contador_paginas--;
-
-            //list_iterator_remove(i_paginas);
         } 
                     
         if(contador_paginas == 0) {
@@ -410,7 +408,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
     pagina_traida->frame = frame;
     pagina_traida->bit_presente = 1;
     pagina_traida->bit_modificado = 0;
-    pagina_traida->bit_uso = 1;
+    pagina_traida->bit_uso = 0;
 
     frames[frame].pagina = pagina_traida;
 

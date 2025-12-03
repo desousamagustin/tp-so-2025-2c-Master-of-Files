@@ -572,6 +572,7 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
             {
                 log_info(logger_worker, "Contenido leído para flush (PID %u, Pagina %d): %s", pid, pagina->nro, contenido_victima);
                 enviar_contenido_a_storage(pid, instruccion->parametro[0], pagina->nro, contenido_victima);
+                pagina->bit_modificado = 0;
                 //free(contenido_victima); // liberar memoria
             }
             else
