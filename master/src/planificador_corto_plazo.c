@@ -85,61 +85,61 @@ void* planificar_fifo()
 
     return NULL;
 }
-void* planificar_prioridades()
-{
-   
-   log_info(logger_master, "PRIORIDADES CON AGING");
 
-    while (1)
-    {
+void* planificar_prioridades() {
+    log_info(logger_master, "PRIORIDADES CON AGING");
+
+    while (1) {
+
         sem_wait(&sem_corto_plazo);
 
-        int cant_workers_libres;
+        int cant_ready = 0;
+        pthread_mutex_lock(&mutex_lista_ready);
+        cant_ready = list_size(lista_ready);
+        pthread_mutex_unlock(&mutex_lista_ready);
+
+        if (cant_ready == 0) continue;
+
+        int cant_workers_libres = 0;
         sem_getvalue(&sem_worker_libre, &cant_workers_libres);
 
+        t_query* mejor_ready = NULL;
         pthread_mutex_lock(&mutex_lista_ready);
-            list_sort(lista_ready,comparar_por_prioridad);
-            int cant_procesos_ready = list_size(lista_ready);
-        pthread_mutex_unlock(&mutex_lista_ready);
-        
-        if(cant_procesos_ready > 0 && cant_workers_libres > 0){
-
-            sem_wait(&sem_worker_libre);
-    
-            pthread_mutex_lock(&mutex_lista_ready);
-                t_query * query = list_remove(lista_ready, 0);
-            pthread_mutex_unlock(&mutex_lista_ready);
-
-            pasar_ready_a_running(query);
-            enviar_query_a_worker(query);
+        if (!list_is_empty(lista_ready)) {
+            list_sort(lista_ready, comparar_por_prioridad);
+            mejor_ready = list_get(lista_ready, 0);
         }
-        else if(cant_procesos_ready > 0){
+        pthread_mutex_unlock(&mutex_lista_ready);
 
-            pthread_mutex_lock(&mutex_lista_ready);
-                t_query* mejor_ready = list_get(lista_ready,0);
-            pthread_mutex_unlock(&mutex_lista_ready);
-            
+        if (mejor_ready == NULL) continue;
+
+        if (cant_workers_libres > 0) {
+            sem_wait(&sem_worker_libre);
+
+            pasar_ready_a_running(mejor_ready);
+            enviar_query_a_worker(mejor_ready);
+
+        } else {
             t_query* peor_running = NULL;
-        
             pthread_mutex_lock(&mutex_lista_running);
-            if(list_size(lista_running) > 0){
-                peor_running = list_get_minimum(lista_running, comparar_por_prioridad);
-                if(peor_running == NULL) peor_running = list_get(lista_running,0);
+            if (!list_is_empty(lista_running)) {
+                peor_running = list_get_maximum(lista_running, obtener_mayor_prioridad);
             }
             pthread_mutex_unlock(&mutex_lista_running);
-            
-            if (mejor_ready != NULL && peor_running != NULL && 
-                mejor_ready->prioridad < peor_running->prioridad) {
-                desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
-                log_info(logger_master,"Pedido de desalojo de %u -> %u",peor_running->pid,mejor_ready->pid);
-                sem_wait(&sem_desalojo);
-                continue;
-            }
-            
-        }
 
+            if (peor_running != NULL && mejor_ready->prioridad < peor_running->prioridad) {
+                log_info(logger_master, "Pedido de desalojo de %u -> %u",
+                         peor_running->pid, mejor_ready->pid);
+
+                desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
+
+                sem_wait(&sem_desalojo);
+                
+            }
+        }
     }
-  return NULL;
+
+    return NULL;
 }
 
 
@@ -150,36 +150,27 @@ void* aging_individual(void* arg) {
     while (1) {
         usleep(intervalo * 1000);
 
-        // Consultar si sigue en READY
-        pthread_mutex_lock(&mutex_lista_ready);
-        bool sigue_en_ready = lista_contiene_query(lista_ready,q);
-        pthread_mutex_unlock(&mutex_lista_ready);
-
-
-        if (!sigue_en_ready) {
-            pthread_mutex_lock(&q->mutex);
+        pthread_mutex_lock(&q->mutex);
+        if (q->estado != READY || !q->hilo_aging_activo) {
             q->hilo_aging_activo = false;
             pthread_mutex_unlock(&q->mutex);
-            return NULL;  // Finaliza el hilo
+            return NULL;
         }
 
-        // Incrementar prioridad
-        pthread_mutex_lock(&q->mutex);
         if (q->prioridad > 0) {
             int anterior = q->prioridad;
             q->prioridad--;
+            log_info(logger_master, "## <%u> Cambio de prioridad: <%u> - <%u>",
+                     q->pid, anterior, q->prioridad);
 
-            log_info(logger_master,
-                "## Aging <%u>: <%u> → <%u>",
-                q->pid, anterior, q->prioridad);
+            pthread_mutex_unlock(&q->mutex);
+
+            sem_post(&sem_corto_plazo);
+        } else {
+            pthread_mutex_unlock(&q->mutex);
         }
-        pthread_mutex_unlock(&q->mutex);
-
-        // Avisar al planificador que actualizó prioridad
-        sem_post(&sem_corto_plazo);
     }
 }
-
 
 void iniciar_aging_para_query(t_query* q) {
     if(strcmp(config_master->algoritmo_planificacion, "PRIORIDADES") == 0 && config_master->tiempo_aging>0)
@@ -188,7 +179,7 @@ void iniciar_aging_para_query(t_query* q) {
 
          if (q->hilo_aging_activo) {
         pthread_mutex_unlock(&q->mutex);
-        return; // ya existe hilo aging activo → no arrancar otro
+        return;
         }
 
         q->hilo_aging_activo = true;
@@ -251,6 +242,10 @@ void pasar_running_a_exit(t_query* query){
 		list_remove_element(lista_running, query);
 	pthread_mutex_unlock(&mutex_lista_running);
 
+    pthread_mutex_lock(&query->mutex);
+		query->estado=EXIT;
+	pthread_mutex_unlock(&query->mutex);
+
     pthread_mutex_lock(&mutex_lista_exit);
 		list_add(lista_exit , query);
 	pthread_mutex_unlock(&mutex_lista_exit);
@@ -266,11 +261,27 @@ void pasar_ready_a_exit(t_query* query){
 		list_add(lista_exit, query);
 	pthread_mutex_unlock(&mutex_lista_exit);
 }
+
+void pasar_ready_a_espera(t_query* query){
+
+    pthread_mutex_lock(&mutex_lista_ready);
+		list_remove_element(lista_ready , query);
+	pthread_mutex_unlock(&mutex_lista_ready);
+
+    pthread_mutex_lock(&query->mutex);
+		query->estado=DESALOJO;
+        query->hilo_aging_activo=false;
+	pthread_mutex_unlock(&query->mutex);
+}
 void pasar_running_a_ready(t_query* query){
 
     pthread_mutex_lock(&mutex_lista_running);
 		list_remove_element(lista_running, query);
 	pthread_mutex_unlock(&mutex_lista_running);
+
+     pthread_mutex_lock(&query->mutex);
+        query->estado = READY;
+    pthread_mutex_unlock(&query->mutex);
 
     pthread_mutex_lock(&mutex_lista_ready);
 		list_add(lista_ready , query);
@@ -291,4 +302,14 @@ bool lista_contiene_query(t_list* lista, t_query* q) {
         if (list_get(lista, i) == q) return true;
     }
     return false;
+}
+
+void* obtener_mayor_prioridad(void* a, void* b) {
+    t_query* q1 = (t_query*) a;
+    t_query* q2 = (t_query*) b;
+    // Retornamos el que tenga prioridad mayor (menos urgente)
+    if (q1->prioridad > q2->prioridad)
+        return q1;
+    else
+        return q2;
 }

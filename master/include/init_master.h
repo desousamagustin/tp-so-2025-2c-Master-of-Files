@@ -23,7 +23,8 @@ typedef enum estado{
     NEW,
     READY,
     EXEC,
-    EXIT
+    EXIT,
+    DESALOJO
 } t_estado;
 typedef enum {
     EXECUTE,
@@ -47,6 +48,7 @@ typedef struct
     t_estado estado;
     pthread_mutex_t mutex;
     bool hilo_aging_activo;
+    bool en_proceso_de_running;
 } t_query;
 
 

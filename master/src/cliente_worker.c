@@ -139,8 +139,8 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
     
     pasar_running_a_ready(query);
 
-    sem_post(&sem_corto_plazo);
     sem_post(&sem_worker_libre);
+    sem_post(&sem_corto_plazo);
 }
 
 void manejar_desconexion_worker(t_worker* worker_desconectado) {
@@ -191,6 +191,7 @@ void enviar_query_a_worker(t_query* query){
 
         pthread_mutex_lock(&query->mutex);
         query->worker = worker_libre->socket;
+        query->estado=EXEC;
         pthread_mutex_unlock(&query->mutex);
 
 
@@ -205,8 +206,6 @@ void desalojar_worker(t_query* query, op_code motivo){
     pthread_mutex_unlock(&query->mutex);
 
     if(socket_worker_a_desalojar > 0){
-
-	    log_info(logger_master, "**Pedido para que desaloje %u",query->pid);
 
         t_paquete *paquete = crear_paquete(motivo);
         agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));

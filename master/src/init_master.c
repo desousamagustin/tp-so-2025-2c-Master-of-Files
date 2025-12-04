@@ -47,6 +47,7 @@ t_query* crear_query(char* path_query,int socket, uint32_t prioridad) {
     query->prioridad = prioridad;
     query->query_control = socket;
     query->hilo_aging_activo = false;
+    query->en_proceso_de_running = false;
     pthread_mutex_init(&query->mutex, NULL); 
 
     return query;
