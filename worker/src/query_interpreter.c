@@ -605,7 +605,6 @@ void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
 
     enviar_paquete(paquete, socket_storage);
 
-    recibir_operacion(socket_storage);
     eliminar_paquete(paquete);
     eliminar_file_tag(file_tag);
 
