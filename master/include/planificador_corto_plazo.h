@@ -14,6 +14,7 @@ void pasar_ready_a_running(t_query * query);
 void pasar_running_a_exit(t_query* query);
 void pasar_running_a_ready(t_query* query);
 void pasar_ready_a_exit(t_query* query);
+bool lista_contiene_query(t_list* lista, t_query* q);
 bool comparar_por_prioridad(void* a, void* b);
 
 
@@ -21,6 +22,7 @@ extern pthread_mutex_t mutex_lista_ready;
 extern pthread_mutex_t mutex_lista_running;
 extern pthread_mutex_t mutex_lista_exit;
 extern sem_t sem_corto_plazo;
+extern sem_t sem_desalojo;
 
 extern t_list* lista_ready;
 extern t_list* lista_running;

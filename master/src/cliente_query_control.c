@@ -63,6 +63,7 @@ void master_atender_query_control(void *socket)
 			pthread_mutex_lock(&mutex_lista_ready);
 			list_add(lista_ready, query);
 			pthread_mutex_unlock(&mutex_lista_ready);
+            iniciar_aging_para_query(query);
 
 			sem_post(&sem_corto_plazo);
 

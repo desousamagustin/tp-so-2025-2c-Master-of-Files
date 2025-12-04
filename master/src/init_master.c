@@ -3,6 +3,7 @@
 pthread_mutex_t mutex_lista_workers = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_query = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_worker_libre;
+sem_t sem_desalojo;
 
 t_list* lista_worker = NULL;
 t_list* lista_query    = NULL;
@@ -13,6 +14,7 @@ void iniciar_modulo(char *ruta_config)
 {   
     
     sem_init(&sem_worker_libre, 0, 0);
+    sem_init(&sem_desalojo,0,0);
 
     lista_worker = list_create();
     lista_query   = list_create();
@@ -44,6 +46,7 @@ t_query* crear_query(char* path_query,int socket, uint32_t prioridad) {
     query->estado = READY;
     query->prioridad = prioridad;
     query->query_control = socket;
+    query->hilo_aging_activo = false;
     pthread_mutex_init(&query->mutex, NULL); 
 
     return query;
