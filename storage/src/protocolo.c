@@ -89,9 +89,10 @@ void atender_worker(int sock)
             char* tag  = list_get(args, 2);
 
             status = fs_create_tag(file, tag);
+            log_info(logger_storage,
+                "[STORAGE] worker=%d qid=%u op=CREATE file=%s tag=%s status=%d (%s)",
+                sock, qid, file, tag, status, fs_status_to_string(status));
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=CREATE file=%s tag=%s status=%d",
-                    sock, qid, file, tag, status);
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
         } break;
@@ -109,8 +110,8 @@ void atender_worker(int sock)
 
             status = rc;
             log_info(logger_storage,
-            "[STORAGE] worker=%d qid=%u op=TRUNCATE file=%s tag=%s size=%u delta=%d status=%d",
-            sock, qid, file, tag, nuevo_tam, delta_blocks, status);
+                "[STORAGE] worker=%d qid=%u op=CREATE file=%s tag=%s status=%d (%s)",
+                sock, qid, file, tag, status, fs_status_to_string(status));
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -129,8 +130,9 @@ void atender_worker(int sock)
             log_info(logger_storage,"RECIBIO STORAGE: %s", (char*) payload);
 
             status = rc;
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=WRITE file=%s tag=%s block=%u status=%d",
-                    sock, qid, file, tag, nro_logico, status);
+            log_info(logger_storage,
+                "[STORAGE] worker=%d qid=%u op=WRITE file=%s tag=%s block=%u status=%d (%s)",
+                sock, qid, file, tag, nro_logico, status, fs_status_to_string(status));
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -151,8 +153,9 @@ void atender_worker(int sock)
 
             retardo_por_bloques(1);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=READ file=%s tag=%s block=%u size=%d status=%d",
-                    sock, qid, file, tag, nro_logico, BS, status);
+            log_info(logger_storage,
+                "[STORAGE] worker=%d qid=%u op=READ file=%s tag=%s block=%u size=%d status=%d (%s)",
+                sock, qid, file, tag, nro_logico, BS, status, fs_status_to_string(status));
 
             agregar_a_paquete(rta, &status, sizeof status);
             if (status == FS_OK) agregar_a_paquete(rta, buffer, BS);
@@ -173,8 +176,9 @@ void atender_worker(int sock)
             retardo_por_bloques(freed);
 
             status = rc;
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=DELETE file=%s tag=%s freed=%d status=%d",
-                    sock, qid, file, tag, freed, status);
+            log_info(logger_storage,
+                "[STORAGE] worker=%d qid=%u op=DELETE file=%s tag=%s freed=%d status=%d (%s)",
+                sock, qid, file, tag, freed, status, fs_status_to_string(status));
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -189,8 +193,10 @@ void atender_worker(int sock)
 
             status = fs_tag_copy(f_src, t_src, f_dst, t_dst);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=TAG %s:%s -> %s:%s status=%d",
-                    sock, qid, f_src, t_src, f_dst, t_dst, status);
+            log_info(logger_storage,
+                "[STORAGE] worker=%d qid=%u op=TAG %s:%s -> %s:%s status=%d (%s)",
+                sock, qid, f_src, t_src, f_dst, t_dst, status, fs_status_to_string(status));
+
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
@@ -210,13 +216,15 @@ void atender_worker(int sock)
 
             if (status == FS_ERR_TAG_COMMITEADO) {
                 log_info(logger_storage,
-                        "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s RECHAZADO: tag COMMITTED",
-                        sock, qid, file, tag);
+                    "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s RECHAZADO: tag COMMITTED status=%d (%s)",
+                    sock, qid, file, tag, status, fs_status_to_string(status));
             } else {
                 log_info(logger_storage,
-                        "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%d",
-                        sock, qid, file, tag, synced, status);
+                    "[STORAGE] worker=%d qid=%u op=FLUSH file=%s tag=%s synced=%d status=%d (%s)",
+                    sock, qid, file, tag, synced, status, fs_status_to_string(status));
             }
+
+            
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);
         } break;
@@ -228,8 +236,9 @@ void atender_worker(int sock)
 
             status = fs_commit_tag(file, tag);
 
-            log_info(logger_storage, "[STORAGE] worker=%d qid=%u op=COMMIT file=%s tag=%s status=%d",
-                    sock, qid, file, tag, status);
+            log_info(logger_storage,
+                "[STORAGE] worker=%d qid=%u op=COMMIT file=%s tag=%s status=%d (%s)",
+                sock, qid, file, tag, status, fs_status_to_string(status));
 
             agregar_a_paquete(rta, &status, sizeof status);
             enviar_paquete(rta, sock);

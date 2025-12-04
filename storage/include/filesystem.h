@@ -11,7 +11,7 @@ typedef enum {
     FS_ERR_FILE_TAG_INEXISTENTE       = -2,  // dir/tag/metadata inexistente
     FS_ERR_TAMANIO_INVALIDO   = -3,  // truncate tamaño no múltiplo / bloque fuera de rango
     FS_ERR_TAG_COMMITEADO  = -4,  // WRITE/FLUSH sobre tag COMMITTED
-    FS_ERR_FILE_TAG_EXISTENTE  = -5,  // create/tag sobre file:tag existente
+    FS_ERR_FILE_EXISTENTE  = -5,  // create/tag sobre file:tag existente
     FS_ERR_INVALID_PATH = -6,
     FS_ERR_ERROR_ESCRITURA =  -7,
     FS_ERR_PARAMETROS_INVALIDOS = -8,
@@ -22,8 +22,11 @@ typedef enum {
     FS_ERR_ERROR_LINK = -13,
     FS_ERR_DIRECTORIO_INEXISTENTE = -14,
     FS_ERR_ERROR_CREANDO_DIRECTORIO = -15,
+    FS_ERR_TAG_EXISTENTE = -16,
 } fs_status_t;
 
+
+const char* fs_status_to_string(int status);
 
 // Retorna 0 si OK, <0 si error
 // - -1: parámetros inválidos

@@ -118,6 +118,28 @@ int fs_hash_clear_for_block(int phys_id) {
     return save_hash_index_to_file();
 }
 
+const char* fs_status_to_string(int status) {
+    switch (status) {
+        case FS_OK:                          return "OK";
+        case FS_ERR_GENERIC:                 return "ERR_GENERIC";
+        case FS_ERR_FILE_TAG_INEXISTENTE:    return "FILE_TAG_INEXISTENTE";
+        case FS_ERR_TAMANIO_INVALIDO:        return "TAMANIO_INVALIDO";
+        case FS_ERR_TAG_COMMITEADO:          return "TAG_COMMITEADO";
+        case FS_ERR_FILE_EXISTENTE:          return "FILE_EXISTENTE";
+        case FS_ERR_INVALID_PATH:            return "INVALID_PATH";
+        case FS_ERR_ERROR_ESCRITURA:         return "ERROR_ESCRITURA";
+        case FS_ERR_PARAMETROS_INVALIDOS:    return "PARAMETROS_INVALIDOS";
+        case FS_ERR_ESPACIO_INSUFICIENTE:    return "ESPACIO_INSUFICIENTE";
+        case FS_ERR_ERROR_RESERVANDO_BLOQUE: return "ERROR_RESERVANDO_BLOQUE";
+        case FS_ERR_ERROR_LIBERANDO_BLOQUE:  return "ERROR_LIBERANDO_BLOQUE";
+        case FS_ERR_ERROR_MANIPULANDO_ARCHIVO:return "ERROR_MANIPULANDO_ARCHIVO";
+        case FS_ERR_ERROR_LINK:              return "ERROR_LINK";
+        case FS_ERR_DIRECTORIO_INEXISTENTE:  return "DIRECTORIO_INEXISTENTE";
+        case FS_ERR_ERROR_CREANDO_DIRECTORIO:return "ERROR_CREANDO_DIRECTORIO";
+        case FS_ERR_TAG_EXISTENTE:           return "TAG EXISTENTE";
+        default:                             return "ERROR_DESCONOCIDO";
+    }
+}
 
 
 static int path_exists_file(const char* path) {
@@ -412,7 +434,7 @@ int fs_create_tag(const char* file, const char* tag) {
 
     if (path_exists_dir(dir_tag)) {
         fs_unlock();
-        return FS_ERR_FILE_TAG_EXISTENTE;
+        return FS_ERR_FILE_EXISTENTE;
     }
 
     // Crear estructura de directorios
@@ -852,7 +874,7 @@ int fs_tag_copy(const char* file_src, const char* tag_src, const char* file_dst,
 
     if (path_exists_dir(dir_dst)) {
         fs_unlock();
-        return FS_ERR_FILE_TAG_EXISTENTE; // dst ya existe
+        return FS_ERR_TAG_EXISTENTE; // dst ya existe
     }
 
     // Crear estructura destino
