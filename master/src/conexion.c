@@ -20,13 +20,13 @@ void iniciar_conexiones(char *ip_master) {
 
         switch(handshake) {
             case HANDSHAKE_QUERY_CONTROL:
-                log_info(logger_master, "Se conectó QUERY CONTROL");
+           //     log_info(logger_master, "Se conectó QUERY CONTROL");
                 pthread_create(&hilo_cliente, NULL, (void*)master_atender_query_control, socket_nuevo);
                 pthread_detach(hilo_cliente);
                 break;
 
             case HANDSHAKE_WORKER:
-                log_info(logger_master, "Se conectó WORKER");
+          //      log_info(logger_master, "Se conectó WORKER");
                 pthread_create(&hilo_cliente, NULL, (void*)master_atender_worker, socket_nuevo);
                 pthread_detach(hilo_cliente);
                 break;
