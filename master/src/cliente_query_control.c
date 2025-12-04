@@ -105,9 +105,9 @@ void manejar_desconexion_query_control(int socket) {
     if(query->estado == EXEC){
         cantidad_workers_ejecutando--;
     }
-    // log_info(logger_master,
-    //     "## Se desconecta un Query Control. Se finaliza la Query <%u> con prioridad <%u>. Nivel multiprocesamiento <%d>",
-    //     query->pid, query->prioridad, cantidad_workers_ejecutando);
+    log_info(logger_master,
+        "## Se desconecta un Query Control. Se finaliza la Query <%u> con prioridad <%u>. Nivel multiprocesamiento <%d>",
+        query->pid, query->prioridad, cantidad_workers_ejecutando);
 
     switch (query->estado) {
         case READY:
@@ -154,9 +154,9 @@ void reenviar_lectura_a_query_control(t_query *query,char* id_worker, char *file
     agregar_a_paquete(paquete, tag, strlen(tag) + 1);
     agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
 
-    // log_info(logger_master,
-    //          "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
-    //          query->pid, id_worker);
+    log_info(logger_master,
+        "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
+        query->pid, id_worker);
 
     enviar_paquete(paquete, query->query_control);
     eliminar_paquete(paquete);

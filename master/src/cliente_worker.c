@@ -60,7 +60,6 @@ void master_atender_worker(void *socket)
                 break;
             case RESPUESTA_DESALOJO_PRIORIDAD:
                 //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
-                log_info(logger_master, "** Worker desalojo con exito");
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
                 
                 break;
@@ -204,8 +203,6 @@ void desalojar_worker(t_query* query, op_code motivo){
     pthread_mutex_unlock(&query->mutex);
 
     if(socket_worker_a_desalojar > 0){
-
-	    log_info(logger_master, "envio desalojo a worker");
 
         t_paquete *paquete = crear_paquete(motivo);
         agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
