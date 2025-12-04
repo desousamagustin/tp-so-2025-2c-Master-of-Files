@@ -165,7 +165,7 @@ void* evaluar_desalojo()
             }
             else if (size_running > 1)
             {
-                peor_running = list_get_minimum(lista_running, menor_por_prioridad);
+                peor_running = list_get_maximum(lista_running, obtener_mayor_prioridad);
             }
 
         pthread_mutex_unlock(&mutex_lista_running);
@@ -327,16 +327,12 @@ bool comparar_por_prioridad(void* a, void* b) {
     return q1->prioridad < q2->prioridad;
 }
 
-// Para list_get_minimum: debe devolver el puntero al "menor" de los dos
-void* menor_por_prioridad(void* a, void* b) {
+void* obtener_mayor_prioridad(void* a, void* b) {
     t_query* q1 = (t_query*) a;
     t_query* q2 = (t_query*) b;
-
-    // defensivo: si alguno es NULL devolvemos el otro (o NULL si ambos NULL)
-    if (q1 == NULL && q2 == NULL) return NULL;
-    if (q1 == NULL) return q2;
-    if (q2 == NULL) return q1;
-
-    // prioridad numérica menor => mejor (queremos devolver el menor)
-    return (q1->prioridad <= q2->prioridad) ? q1 : q2;
+    // Retornamos el que tenga prioridad mayor (menos urgente)
+    if (q1->prioridad > q2->prioridad)
+        return q1;
+    else
+        return q2;
 }

@@ -17,6 +17,7 @@ void pasar_running_a_ready(t_query* query);
 void pasar_ready_a_exit(t_query* query);
 bool comparar_por_prioridad(void* a, void* b);
 void* menor_por_prioridad(void* a, void* b);
+void* obtener_mayor_prioridad(void* a, void* b);
 
 
 extern pthread_mutex_t mutex_lista_ready;
