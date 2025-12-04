@@ -46,8 +46,6 @@ typedef struct
     char* path_query;
     t_estado estado;
     pthread_mutex_t mutex;
-    bool hilo_aging_activo;
-    bool paso_por_running;
 } t_query;
 
 
