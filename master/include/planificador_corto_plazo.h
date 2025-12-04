@@ -9,18 +9,21 @@ void crear_hilo_planificador_prioridades();
 void crear_hilo_aging();
 void* planificar_fifo();
 void* planificar_prioridades();
+void* evaluar_desalojo();
 void* aplicar_aging() ;
 void pasar_ready_a_running(t_query * query);
 void pasar_running_a_exit(t_query* query);
 void pasar_running_a_ready(t_query* query);
 void pasar_ready_a_exit(t_query* query);
 bool comparar_por_prioridad(void* a, void* b);
+void* menor_por_prioridad(void* a, void* b);
 
 
 extern pthread_mutex_t mutex_lista_ready;
 extern pthread_mutex_t mutex_lista_running;
 extern pthread_mutex_t mutex_lista_exit;
 extern sem_t sem_corto_plazo;
+extern sem_t sem_desalojo;
 
 extern t_list* lista_ready;
 extern t_list* lista_running;
