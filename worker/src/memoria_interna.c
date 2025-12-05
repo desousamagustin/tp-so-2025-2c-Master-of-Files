@@ -317,7 +317,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
         if(nro_pagina != (*pagina_anterior)) {
             t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
             log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
-            free(file_tag_separado);
+            eliminar_file_tag(file_tag_separado);
         }
         
         manejar_page_fault(pid,nro_pagina,&frame_elegido,file_tag_s,operacion);
@@ -363,6 +363,7 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
             log_info(logger_worker,"La Página víctima: <%d> se encontraba modificada. Enviando su contenido (%s) a Storage...",frames[frame].pagina->nro,contenido_victima);
     
             enviar_contenido_a_storage(pid,file_tag_victima,nro_pagina_victima,contenido_victima);
+            free(file_tag_victima);
         }
 
         // Hacer doble click aca. Estoy limpiando la pagina víctima?
@@ -422,5 +423,5 @@ void manejar_page_fault(uint32_t pid,uint32_t nro_pagina,uint32_t* frame_elegido
 
     log_info(logger_worker,"Query <%d>: Se asigna el Marco: <%d> a la Página: <%d> perteneciente al - File: <%s> - Tag: <%s>",pid,*frame_elegido,nro_pagina,file_tag_separado->file,file_tag_separado->tag);
     
-    free(file_tag_separado);
+    eliminar_file_tag(file_tag_separado);
 }
