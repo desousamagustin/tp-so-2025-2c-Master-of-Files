@@ -136,6 +136,7 @@ void* evaluar_desalojo()
     while (1)
     {
         sem_wait(&sem_desalojo);
+        log_info(logger_master,"evaluando desalojo");
 
         t_query* mejor_ready = NULL;
         t_query* peor_running = NULL;
@@ -178,6 +179,7 @@ void* evaluar_desalojo()
 
             if (mejor_ready->prioridad < peor_running->prioridad)
             {
+                log_info(logger_master,"solicitud de desalojo");
                 desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
                 continue;
             }
