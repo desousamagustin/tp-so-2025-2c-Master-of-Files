@@ -61,13 +61,11 @@ void master_atender_worker(void *socket)
             case RESPUESTA_DESALOJO_PRIORIDAD:
                 //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
-                sem_post(&esperar_desalojo);
                 
                 break;
             case RESPUESTA_DESALOJO_ERROR:
                 //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"DESCONEXION");
-                sem_post(&esperar_desalojo);
                 break;
             case QUERY_FINALIZADA:
 
@@ -123,12 +121,13 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
 
     pthread_mutex_lock(&worker->mutex);
     worker->estado= FREE;
+    worker->desalojando = false;
     pthread_mutex_unlock(&worker->mutex);
 
     t_query* query = buscar_query(pid);
     pthread_mutex_lock(&query->mutex);
     query->pc = pc;
-    
+    query->desalojando=false;
     pthread_mutex_unlock(&query->mutex);
 
      log_info(logger_master,
@@ -140,8 +139,8 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
 
     pasar_running_a_ready(query);
 
-    sem_post(&sem_corto_plazo);
     sem_post(&sem_worker_libre);
+    sem_post(&sem_corto_plazo);
 }
 
 void manejar_desconexion_worker(t_worker* worker_desconectado) {
