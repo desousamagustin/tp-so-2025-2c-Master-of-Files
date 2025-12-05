@@ -25,6 +25,7 @@ extern pthread_mutex_t mutex_lista_running;
 extern pthread_mutex_t mutex_lista_exit;
 extern sem_t sem_corto_plazo;
 extern sem_t sem_desalojo;
+extern sem_t esperar_desalojo;
 
 extern t_list* lista_ready;
 extern t_list* lista_running;

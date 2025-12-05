@@ -61,11 +61,13 @@ void master_atender_worker(void *socket)
             case RESPUESTA_DESALOJO_PRIORIDAD:
                 //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
+                sem_post(&esperar_desalojo);
                 
                 break;
             case RESPUESTA_DESALOJO_ERROR:
                 //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"DESCONEXION");
+                sem_post(&esperar_desalojo);
                 break;
             case QUERY_FINALIZADA:
 
