@@ -7,13 +7,14 @@
 #include "./algoritmos_sustitucion.h"
 #include "../include/query_interpreter.h"
 #include <time.h>
+#include <string.h>
 
 long obtener_tiempo_actual();
 void aplicar_retardo();
 void crear_tabla_paginas(uint32_t,char*);
 void actualizar_paginas(t_tabla_paginas*,bool*,uint32_t);
-void actualizar_tabla_paginas(uint32_t,uint32_t);
-bool existe_tabla_paginas(uint32_t);
+void actualizar_tabla_paginas(char*,uint32_t);
+bool existe_tabla_paginas(char*);
 uint32_t obtener_frame(uint32_t,uint32_t);
 uint32_t buscar_frame_libre();
 bool pagina_presente(uint32_t, uint32_t,uint32_t*);
@@ -26,7 +27,7 @@ void manejar_page_fault(uint32_t,uint32_t,uint32_t*,char*,bool);
 char* leer_contenido_pagina(uint32_t);
 void enviar_contenido_a_storage(uint32_t,char*,uint32_t, char*);
 void pedir_contenido_a_storage(uint32_t,uint32_t,char*);
-t_tabla_paginas* get_tabla_paginas(uint32_t pid);
+t_tabla_paginas* get_tabla_paginas(char*);
 
 
 #endif
