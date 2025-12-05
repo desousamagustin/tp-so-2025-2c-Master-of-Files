@@ -17,7 +17,6 @@ void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc
 t_file_tag* separar_file_tag(char *inst);
 void eliminar_file_tag(t_file_tag* file_tag);
 void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag);
-bool existe_tabla_paginas(uint32_t pid);
 bool pagina_presente(uint32_t pid, uint32_t nro_pag, uint32_t* frame_elegido);
 uint32_t buscar_frame_libre();
 void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido);
@@ -32,6 +31,6 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid);
 void ejecutar_commit(t_instruccion* instruccion, uint32_t pid);
 void ejecutar_flush(t_instruccion* instruccion, uint32_t pid);
 void ejecutar_delete(t_instruccion* instruccion, uint32_t pid);
-void ejecutar_end(uint32_t pid, uint32_t pc);
+void ejecutar_end(t_instruccion* instruccion, uint32_t pid, uint32_t pc);
 
 #endif

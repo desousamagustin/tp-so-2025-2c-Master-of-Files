@@ -39,6 +39,7 @@ typedef struct {
     uint32_t bit_uso;
     uint32_t bit_modificado;
     long timestamp_ultimo_uso;
+    char* file_tag;
 } t_pagina;
 
 typedef struct {
@@ -49,7 +50,6 @@ typedef struct {
 }t_frame;
 
 typedef struct {
-    uint32_t pid;
     char* file_tag;
     t_list* paginas;
 } t_tabla_paginas;
