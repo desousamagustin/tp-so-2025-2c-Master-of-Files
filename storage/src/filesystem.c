@@ -378,41 +378,6 @@ void fs_free_block(int block){
     pthread_mutex_unlock(&bitmap.mx);
 }
 
-
-static int ensure_block0_exists(void) {
-    char phys_path[PATH_MAX];
-    build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, 0);
-
-    struct stat st;
-    if (stat(phys_path, &st) == 0 && S_ISREG(st.st_mode)) {
-        // Ya existe, nada que hacer
-        return 0;
-    }
-
-    int fd = open(phys_path, O_RDWR | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) return -1;
-
-    int bs = bitmap.bsize;
-    void* zeros = calloc(1, (size_t)bs);
-    if (!zeros) {
-        close(fd);
-        unlink(phys_path);
-        return -1;
-    }
-
-    ssize_t w = write(fd, zeros, (size_t)bs);
-    free(zeros);
-    if (w != bs) {
-        close(fd);
-        unlink(phys_path);
-        return -1;
-    }
-
-    close(fd);
-    return 0;
-}
-
-
 bool fs_flush_bitmap(void){
     char path[PATH_MAX];
     snprintf(path,sizeof(path), "%s/bitmap.bin", bitmap.raiz);
@@ -532,32 +497,38 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
 
     // =========== AGRANDAR ===========
     if (delta > 0) {
-        if (ensure_block0_exists() != 0) {
-            log_error(logger_storage, "TRUNCATE: no pude inicializar bloque físico 0");
-            fs_unlock();
-            return FS_ERR_GENERIC;
-        }
-
         for (int k = 0; k < delta; ++k) {
-            int logical_idx = bloques_act + k;
-
-            if (link_logical_to_physical(bitmap.raiz, logical_dir, logical_idx, 0) != 0) {
+            int phys = fs_alloc_block();
+            if (phys < 0) {
                 for (int j = 0; j < k; ++j) {
                     char lp[PATH_MAX];
                     build_logical_filename(lp, sizeof lp, logical_dir, bloques_act + j);
+                    int p = find_physical_from_logical_path(bitmap.raiz, lp);
+                    if (p >= 0) fs_free_block(p);
                     unlink(lp);
                 }
-
-                log_error(logger_storage,
-                          "TRUNCATE: link fallo (file=%s tag=%s idx=%d phys=0): %s",
-                          file, tag, logical_idx, strerror(errno));
+                fs_flush_bitmap();
                 fs_unlock();
-                return FS_ERR_ERROR_LINK;
+                return FS_ERR_ESPACIO_INSUFICIENTE; // sin espacio
+            }
+            if (link_logical_to_physical(bitmap.raiz, logical_dir, bloques_act + k, phys) != 0) {
+                fs_free_block(phys);
+                for (int j = 0; j < k; ++j) {
+                    char lp[PATH_MAX];
+                    build_logical_filename(lp, sizeof lp, logical_dir, bloques_act + j);
+                    int p = find_physical_from_logical_path(bitmap.raiz, lp);
+                    if (p >= 0) fs_free_block(p);
+                    unlink(lp);
+                }
+                log_error(logger_storage, "TRUNCATE: link fallo (file=%s tag=%s idx=%d phys=%d): %s",
+              file, tag, bloques_act + k, phys, strerror(errno));
+                fs_flush_bitmap();
+                fs_unlock();
+                return FS_ERR_GENERIC; 
             }
         }
-
         escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
-
+        fs_flush_bitmap();
         fs_unlock();
         return FS_OK;
     }
@@ -653,7 +624,8 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         fs_unlock();
         return FS_ERR_GENERIC;
     }
-    if (st_phys.st_nlink > 2) {
+
+    if (st_phys.st_nlink > 1) {
         int new_phys = fs_alloc_block();
         if (new_phys < 0) {
             fs_unlock();
@@ -699,6 +671,27 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         fs_unlock();
         return FS_OK;
     }
+
+    FILE* f = fopen(phys_path, "r+b");
+    if (!f) {
+        fs_unlock();
+        return FS_ERR_GENERIC;
+    }
+
+    fseek(f, 0, SEEK_SET);
+
+    size_t w = fwrite(src, 1, (size_t)BS, f);
+    int err = ferror(f);
+    fclose(f);
+
+    if (w != (size_t)BS || err) {
+        fs_unlock();
+        return FS_ERR_GENERIC;
+    }
+
+    fs_hash_update_for_block(phys_id);
+    fs_unlock();
+    return FS_OK;
 }
 
 int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* dst, size_t len)
