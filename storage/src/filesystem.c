@@ -186,7 +186,12 @@ static int link_logical_to_physical(const char* raiz, const char* logical_dir, i
     build_logical_filename(logical_path, sizeof logical_path, logical_dir, logical_idx);
     build_physical_filename(physical_path, sizeof physical_path, raiz, physical_id);
     unlink(logical_path);                
-    return link(physical_path, logical_path);
+
+    int rc = link(physical_path, logical_path);
+    if (rc == 0) {
+        log_info(logger_storage,"Hard Link Agregado - %s - Bloque logico=%d -> bloque fisico=%d",logical_dir, logical_idx, physical_id);
+    }
+    return rc;
 }
 
 static int find_physical_from_logical_path(const char* raiz, const char* logical_path){
@@ -342,6 +347,9 @@ int fs_alloc_block(void){
         int fd = open(phys_path, O_RDWR | O_CREAT | O_TRUNC, 0644);
         if (fd < 0) {
             bit_clr(bitmap.data, b);
+            log_error(logger_storage,
+                      "[FS] fs_alloc_block: fallo al crear %s (%s)",
+                      phys_path, strerror(errno));
             b = -1;
         } else {
             int bs = bitmap.bsize;
@@ -350,6 +358,9 @@ int fs_alloc_block(void){
                 bit_clr(bitmap.data, b);
                 close(fd);
                 unlink(phys_path);
+                log_error(logger_storage,
+                          "[FS] fs_alloc_block: sin memoria para inicializar bloque %d",
+                          b);
                 b = -1;
             } else {
                 ssize_t w = write(fd, zeros, (size_t)bs);
@@ -358,16 +369,23 @@ int fs_alloc_block(void){
                     bit_clr(bitmap.data, b);
                     close(fd);
                     unlink(phys_path);
+                    log_error(logger_storage,
+                              "[FS] fs_alloc_block: escritura incompleta en bloque %d",
+                              b);
                     b = -1;
                 } else {
                     close(fd);
+                    log_info(logger_storage,"Bloque Fisico Reservado - Numero de Bloque: %d",b);
                 }
             }
         }
+    } else {
+        log_error(logger_storage, "[FS] fs_alloc_block: sin bloques libres");
     }
     pthread_mutex_unlock(&bitmap.mx);
     return b;
 }
+
 
 
 
@@ -376,7 +394,11 @@ void fs_free_block(int block){
     pthread_mutex_lock(&bitmap.mx);
     bit_clr(bitmap.data, block);
     pthread_mutex_unlock(&bitmap.mx);
+
+    log_info(logger_storage,"Bloque Fisico Liberado - Numero de Bloque: %d", block);
+
 }
+
 
 bool fs_flush_bitmap(void){
     char path[PATH_MAX];
@@ -451,7 +473,7 @@ int fs_create_tag(const char* file, const char* tag) {
         return FS_ERR_ERROR_ESCRITURA;
     }
 
-    log_info(logger_storage, "[STORAGE] fs_create_tag OK file=%s tag=%s", file, tag);
+    log_info(logger_storage,"File Creado %s:%s", file, tag);
 
     fs_unlock();
     return FS_OK;
@@ -461,108 +483,122 @@ int fs_truncate_tag(const char* file, const char* tag, uint32_t nuevo_tam, int* 
 {
     fs_lock();
     if (out_delta_blocks) *out_delta_blocks = 0;
-    if (!file || !tag || !*file || !*tag) { fs_unlock(); return -1; }
+    if (!file || !tag || !*file || !*tag) {
+        fs_unlock();
+        return FS_ERR_PARAMETROS_INVALIDOS;
+    }
 
     const int BS = fs_block_size();
-    if (BS <= 0) { fs_unlock(); return -1; }
-    if (nuevo_tam % (uint32_t)BS != 0) { fs_unlock(); return FS_ERR_TAMANIO_INVALIDO; } // tamaño inválido
+    if (BS <= 0) {
+        fs_unlock();
+        return FS_ERR_GENERIC;
+    }
+
+    // Truncate siempre en múltiplos de BLOCK_SIZE
+    if (nuevo_tam % (uint32_t)BS != 0) {
+        fs_unlock();
+        return FS_ERR_TAMANIO_INVALIDO;
+    }
 
     // Paths base
     char dir_tag[PATH_MAX], logical_dir[PATH_MAX], meta_path[PATH_MAX];
-    snprintf(dir_tag,     sizeof dir_tag,     "%s/files/%s/%s",                 bitmap.raiz, file, tag);
-    snprintf(logical_dir, sizeof logical_dir, "%s/files/%s/%s/logical_blocks",  bitmap.raiz, file, tag);
-    snprintf(meta_path,   sizeof meta_path,   "%s/files/%s/%s/metadata.config", bitmap.raiz, file, tag);
+    snprintf(dir_tag,     sizeof dir_tag,     "%s/files/%s/%s",                bitmap.raiz, file, tag);
+    snprintf(logical_dir, sizeof logical_dir, "%s/files/%s/%s/logical_blocks", bitmap.raiz, file, tag);
+    snprintf(meta_path,   sizeof meta_path,   "%s/files/%s/%s/metadata.config",bitmap.raiz, file, tag);
 
     if (!path_exists_dir(dir_tag) || !path_exists_dir(logical_dir) || !path_exists_file(meta_path)) {
-        fs_unlock(); 
-        return FS_ERR_INVALID_PATH; 
+        fs_unlock();
+        return FS_ERR_INVALID_PATH;
     }
 
     uint32_t tamanio_actual = 0;
     if (leer_metadata(meta_path, &tamanio_actual) != 0) {
-        fs_unlock(); 
+        fs_unlock();
         return FS_ERR_INVALID_PATH;
     }
 
     int bloques_act = (int)(tamanio_actual / BS);
     int bloques_nvo = (int)(nuevo_tam      / BS);
-    int delta = bloques_nvo - bloques_act;
+    int delta       = bloques_nvo - bloques_act;
+
     if (out_delta_blocks) *out_delta_blocks = delta;
 
+    // Nada que hacer, solo actualizo metadata
     if (delta == 0) {
         escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
         fs_unlock();
         return FS_OK;
     }
 
-    // =========== AGRANDAR ===========
+    // ================= AGRANDAR =================
     if (delta > 0) {
+        // Todos los bloques lógicos nuevos apuntan al bloque físico 0
+        const int phys_zero = 0;
+
         for (int k = 0; k < delta; ++k) {
-            int phys = fs_alloc_block();
-            if (phys < 0) {
+            int logical_idx = bloques_act + k;
+
+            if (link_logical_to_physical(bitmap.raiz, logical_dir, logical_idx, phys_zero) != 0) {
+                // rollback de los lógicos que alcancé a crear
                 for (int j = 0; j < k; ++j) {
                     char lp[PATH_MAX];
                     build_logical_filename(lp, sizeof lp, logical_dir, bloques_act + j);
-                    int p = find_physical_from_logical_path(bitmap.raiz, lp);
-                    if (p >= 0) fs_free_block(p);
                     unlink(lp);
                 }
-                fs_flush_bitmap();
                 fs_unlock();
-                return FS_ERR_ESPACIO_INSUFICIENTE; // sin espacio
-            }
-            if (link_logical_to_physical(bitmap.raiz, logical_dir, bloques_act + k, phys) != 0) {
-                fs_free_block(phys);
-                for (int j = 0; j < k; ++j) {
-                    char lp[PATH_MAX];
-                    build_logical_filename(lp, sizeof lp, logical_dir, bloques_act + j);
-                    int p = find_physical_from_logical_path(bitmap.raiz, lp);
-                    if (p >= 0) fs_free_block(p);
-                    unlink(lp);
-                }
-                log_error(logger_storage, "TRUNCATE: link fallo (file=%s tag=%s idx=%d phys=%d): %s",
-              file, tag, bloques_act + k, phys, strerror(errno));
-                fs_flush_bitmap();
-                fs_unlock();
-                return FS_ERR_GENERIC; 
+                return FS_ERR_GENERIC;
             }
         }
+
+        // Actualizo metadata (BLOCKS=[0,0,0,...])
         escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
-        fs_flush_bitmap();
+        // No tocamos bitmap: el bloque 0 ya estaba marcado ocupado en fs_init_bitmap
         fs_unlock();
         return FS_OK;
     }
 
-    // =========== ACHICAR ===========
+    // ================= ACHICAR =================
     bool libero_algo = false;
-for (int idx = bloques_nvo; idx < bloques_act; ++idx) {
-    char logical_path[PATH_MAX];
-    build_logical_filename(logical_path, sizeof logical_path, logical_dir, idx);
 
-    int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
+    // Empiezo a borrar desde el último bloque lógico
+    for (int idx = bloques_nvo; idx < bloques_act; ++idx) {
+        char logical_path[PATH_MAX];
+        build_logical_filename(logical_path, sizeof logical_path, logical_dir, idx);
 
-    if (phys_id >= 0) {
-        char phys_path[PATH_MAX];
-        build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
+        int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
 
-        struct stat st_phys;
-        if (stat(phys_path, &st_phys) == 0 && st_phys.st_nlink == 1) {
-            // Este tag es el único que lo usa
-            fs_free_block(phys_id);
-            fs_hash_clear_for_block(phys_id);
-            libero_algo = true;
+        log_debug(logger_storage,"[FS] TRUNCATE %s:%s - elimino bloque logico=%d (phys_id=%d)",file, tag, idx, phys_id);
+
+        unlink(logical_path);
+        log_info(logger_storage,"Hard Link Eliminado - %s:%s - Bloque logico=%d",file, tag, idx);
+
+        // 2) veo si el físico quedó solo con el entry de physical_blocks
+        if (phys_id >= 0) {
+            char phys_path[PATH_MAX];
+            build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
+
+            struct stat st_phys;
+            if (stat(phys_path, &st_phys) == 0 && st_phys.st_nlink == 1) {
+                fs_free_block(phys_id);
+                fs_hash_clear_for_block(phys_id);
+                libero_algo = true;
+                log_info(logger_storage,"[FS] TRUNCATE %s:%s - bloque fisico=%d quedo sin refs, se libera",file, tag, phys_id);
+            }
+            else{
+                log_info(logger_storage,"[FS] TRUNCATE %s:%s - bloque fisico=%d sigue referenciado (nlink=%lu)",file, tag, phys_id, (unsigned long)st_phys.st_nlink);
+            }
         }
     }
 
-    // recién ahora saco el link lógico
-    unlink(logical_path);
-}
     escribir_metadata_con_blocks(meta_path, nuevo_tam, "WORK_IN_PROGRESS", logical_dir);
     if (libero_algo) fs_flush_bitmap();
-
     fs_unlock();
+
+    log_info(logger_storage, "File Truncado %s:%s - Tamaño: %u",file, tag, nuevo_tam);
+
     return FS_OK;
 }
+
 
 
 int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const void* src, size_t len)
@@ -587,7 +623,7 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
     if (leer_estado_metadata(meta_path, estado, sizeof estado) == 0) {
         if (strcmp(estado, "COMMITTED") == 0) {
             fs_unlock();
-            return FS_ERR_TAG_COMMITEADO;   
+            return FS_ERR_TAG_COMMITEADO;
         }
     }
 
@@ -610,13 +646,13 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         return FS_ERR_TAMANIO_INVALIDO;
     }
 
-    int  phys_id;
-    char phys_path[PATH_MAX];
-    phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
+    int  phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
     if (phys_id < 0) {
         fs_unlock();
         return FS_ERR_GENERIC;
     }
+
+    char phys_path[PATH_MAX];
     build_physical_filename(phys_path, sizeof phys_path, bitmap.raiz, phys_id);
 
     struct stat st_phys;
@@ -629,7 +665,7 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         int new_phys = fs_alloc_block();
         if (new_phys < 0) {
             fs_unlock();
-            return FS_ERR_ERROR_RESERVANDO_BLOQUE;    
+            return FS_ERR_ERROR_RESERVANDO_BLOQUE;
         }
 
         char new_phys_path[PATH_MAX];
@@ -663,22 +699,23 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         if (stat(phys_path, &st_old) == 0 && st_old.st_nlink == 1) {
             fs_free_block(phys_id);
             fs_hash_clear_for_block(phys_id);
-            unlink(phys_path); 
+            unlink(phys_path);
         }
 
-        fs_hash_update_for_block(new_phys);
         fs_flush_bitmap();
         fs_unlock();
+
+        log_info(logger_storage,"Bloque Logico Escrito %s:%s - Numero de Bloque: %u (COW: %d -> %d)",file, tag, nro_bloque, phys_id, new_phys);
+
         return FS_OK;
     }
 
+    // Caso normal: el bloque físico es exclusivo, escribo in-place
     FILE* f = fopen(phys_path, "r+b");
     if (!f) {
         fs_unlock();
         return FS_ERR_GENERIC;
     }
-
-    fseek(f, 0, SEEK_SET);
 
     size_t w = fwrite(src, 1, (size_t)BS, f);
     int err = ferror(f);
@@ -689,10 +726,14 @@ int fs_write_block(const char* file, const char* tag, uint32_t nro_bloque,const 
         return FS_ERR_GENERIC;
     }
 
-    fs_hash_update_for_block(phys_id);
     fs_unlock();
+
+    log_info(logger_storage,"Bloque Logico Escrito %s:%s - Numero de Bloque: %u",file, tag, nro_bloque);
+
     return FS_OK;
 }
+
+
 
 int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* dst, size_t len)
 {
@@ -764,6 +805,9 @@ int fs_read_block(const char* file, const char* tag, uint32_t nro_bloque, void* 
     }
 
     fs_unlock();
+
+    log_info(logger_storage,"Bloque Logico Leido %s:%s - Numero de Bloque: %u",file, tag, nro_bloque);
+
     return FS_OK;
 }
 
@@ -813,7 +857,9 @@ int fs_delete_tag(const char* file, const char* tag, int* out_freed_blocks)
         int phys_id = find_physical_from_logical_path(bitmap.raiz, logical_path);
 
         // Primero eliminar el link lógico
-        unlink(logical_path); 
+        unlink(logical_path);
+        log_info(logger_storage,"Hard Link Eliminado - %s:%s - Bloque logico=%d",file, tag, logical_idx);
+
 
         if (phys_id >= 0) {
             char phys_path[PATH_MAX];
@@ -831,17 +877,17 @@ int fs_delete_tag(const char* file, const char* tag, int* out_freed_blocks)
     }
     closedir(d);
 
-    // Borrar metadata y directorios del tag
     unlink(meta_path); // metadata
-    // borrar logical_blocks 
     rmdir(logical_dir);
-    // borrar el directorio del tag
     rmdir(dir_tag);
 
     if (freed > 0) fs_flush_bitmap();
 
     if (out_freed_blocks) *out_freed_blocks = freed;
     fs_unlock();
+
+    log_info(logger_storage,"Tag Eliminado %s:%s - Bloques liberados: %d",file, tag, freed);
+
     return FS_OK;
 }
 
@@ -999,6 +1045,8 @@ int fs_commit_tag(const char* file, const char* tag)
             continue;
         }
 
+        log_info(logger_storage,"Deduplicacion de Bloque %s:%s - Bloque logico=%d se reasigna de fisico=%d a fisico=%d",file, tag, logical_idx, phys_id, existing_phys);
+
         char old_phys_path[PATH_MAX];
         build_physical_filename(old_phys_path, sizeof old_phys_path, bitmap.raiz, phys_id);
 
@@ -1025,6 +1073,9 @@ int fs_commit_tag(const char* file, const char* tag)
     if (libero_algo) fs_flush_bitmap();
 
     fs_unlock();
+
+    log_info(logger_storage,"Commit de File:Tag %s:%s", file, tag);
+
     return FS_OK;
 }
 
