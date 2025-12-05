@@ -65,6 +65,13 @@ void borrar_instrucciones_query(uint32_t pid) {
         instruccion = list_iterator_next(i_instrucciones);
 
         if (instruccion->pid == pid) {
+            for(int j = 0; j < 3; j++) {
+                if(instruccion->parametro[j])
+                    free(instruccion->parametro[j]);
+            }
+
+            free(instruccion->str_inst);
+
             list_iterator_remove(i_instrucciones);
             free(instruccion);
             i++;
@@ -441,6 +448,8 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
 
     char* contenido_string = generar_string_contenido(contenido_leido, bytes_a_leer);
 
+    free(contenido_leido);
+
     log_info(logger_worker,"Query <%d>: Acción: <Leer> - Dirección Física: %d - Valor: %s",pid,dir_fisica - bytes_a_leer + 1, contenido_string);
 
     // Enviar contenido a Master
@@ -460,6 +469,7 @@ void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* c
 
     enviar_paquete(paquete, socket_master);
     eliminar_paquete(paquete);
+    eliminar_file_tag(file_tag);
     free(contenido_leido);
 }
 
