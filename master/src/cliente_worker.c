@@ -109,6 +109,8 @@ t_worker* crear_estructura_worker(int* conexion_worker,char* id_worker){
 
 	nuevo_worker->id_worker = id_worker;
     nuevo_worker->pid_ejecutando = -1;
+    nuevo_worker->desalojando = false;
+
     pthread_mutex_init(&nuevo_worker->mutex, NULL); 
 
     return nuevo_worker;
