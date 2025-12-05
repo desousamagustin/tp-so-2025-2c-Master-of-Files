@@ -235,9 +235,12 @@ void* aging_individual(void* arg) {
         if (q->prioridad > 0) {
             int anterior = q->prioridad;
             q->prioridad--;
+           
             log_info(logger_master,
-                     "## Aging <%u>: <%u> -> <%u>",
-                     q->pid, anterior, q->prioridad);
+                 "## <%u> Cambio de prioridad: <%u> - <%u>",
+                 q->pid,
+                 anterior,
+                 q->prioridad);
         } else {
             // nada que hacer si ya es 0
             pthread_mutex_unlock(&q->mutex);

@@ -116,6 +116,7 @@ t_worker* crear_estructura_worker(int* conexion_worker,char* id_worker){
     return nuevo_worker;
 }
 
+
 void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
     uint32_t pid = *((uint32_t *)list_get(paquete, 0));
     uint32_t pc = *((uint32_t *)list_get(paquete, 1));
@@ -167,8 +168,8 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
         free(worker_desconectado->id_worker);
     }
 
-    close(worker_desconectado->socket);
-    free(worker_desconectado);
+    close(worker_desconectado->socket);        // liberar string duplicado
+    free(worker_desconectado);    
 
 }
 

@@ -23,6 +23,8 @@ t_config* iniciar_config(char* nombre_config, t_log* logger) {
 		//exit(2); // Por qué 2???
 		exit(EXIT_FAILURE);
     }
+
+	free(path_config);
     return nuevo_config;
 
 }
