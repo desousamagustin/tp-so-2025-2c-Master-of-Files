@@ -17,7 +17,7 @@ void actualizar_tabla_paginas(char*,uint32_t);
 bool existe_tabla_paginas(char*);
 uint32_t obtener_frame(uint32_t,uint32_t);
 uint32_t buscar_frame_libre();
-bool pagina_presente(uint32_t, uint32_t,uint32_t*);
+bool pagina_presente(char*, uint32_t,uint32_t*);
 uint32_t ejecutar_algoritmo_reemplazo(uint32_t,uint32_t);
 bool esta_modificada(uint32_t);
 void modificar_bits(uint32_t,uint32_t,uint32_t);
