@@ -6,7 +6,7 @@ void master_atender_query_control(void *socket)
 	int fd_query_control = *((int *)socket);
 	free(socket);
 	
-	log_info(logger_master, "Handshake realizado con cliente QUERY CONTROL: %d", fd_query_control);
+	//log_info(logger_master, "Handshake realizado con cliente QUERY CONTROL: %d", fd_query_control);
 
 	uint32_t response = HANDSHAKE_OK;
 	int bytes_enviados = send(fd_query_control, &response, sizeof(response), 0);
@@ -53,7 +53,7 @@ void master_atender_query_control(void *socket)
             pthread_mutex_unlock(&mutex_lista_running);
 
             log_info(logger_master,
-            "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%u> - Id asignado: <%u>. Nivel multiprocesamiento <%d>",
+             "## Se conecta un Query Control para ejecutar la Query <%s> con prioridad <%u> - Id asignado: <%u>. Nivel multiprocesamiento <%d>",
             path_query, prioridad, query->pid, cantidad_workers_ejecutando); 
 
 			pthread_mutex_lock(&mutex_lista_query);
@@ -63,6 +63,8 @@ void master_atender_query_control(void *socket)
 			pthread_mutex_lock(&mutex_lista_ready);
 			list_add(lista_ready, query);
 			pthread_mutex_unlock(&mutex_lista_ready);
+
+            iniciar_aging_para_query(query);
 
 			sem_post(&sem_corto_plazo);
 
@@ -153,8 +155,8 @@ void reenviar_lectura_a_query_control(t_query *query,char* id_worker, char *file
     agregar_a_paquete(paquete, contenido, strlen(contenido) + 1);
 
     log_info(logger_master,
-             "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
-             query->pid, id_worker);
+        "## Se envía un mensaje de lectura de la Query %u en el Worker %s al Query Control",
+        query->pid, id_worker);
 
     enviar_paquete(paquete, query->query_control);
     eliminar_paquete(paquete);

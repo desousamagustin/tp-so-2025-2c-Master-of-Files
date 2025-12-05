@@ -35,6 +35,7 @@ typedef struct{
     char* id_worker;
     t_estado_worker estado;
     pthread_mutex_t mutex;
+    bool desalojando;
 }t_worker;
 typedef struct
 {
@@ -45,6 +46,8 @@ typedef struct
     int worker;
     char* path_query;
     t_estado estado;
+    bool en_ready;
+    bool desalojando;
     pthread_mutex_t mutex;
 } t_query;
 
