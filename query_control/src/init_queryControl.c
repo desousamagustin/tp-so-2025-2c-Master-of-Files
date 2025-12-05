@@ -31,7 +31,7 @@ bool inicializar_queryControl(char *nombre_config)
         config_destroy(config_queryControl);
         return false;
     }
-
+    free(path_config);
     return true;
 }
 
