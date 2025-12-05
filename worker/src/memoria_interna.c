@@ -155,10 +155,10 @@ void actualizar_tabla_paginas(char* file_tag,uint32_t frame) {
     return;
 }
 
-bool pagina_presente(uint32_t pid, uint32_t nro_pag,uint32_t* frame_elegido) {
+bool pagina_presente(char* file_tag, uint32_t nro_pag,uint32_t* frame_elegido) {
     
     for(int i = 0; i < cantidad_frames;i++) {
-        if(frames[i].pid == pid && frames[i].pagina->nro == nro_pag ) {
+        if(frames[i].pagina != NULL && (strcmp(frames[i].pagina->file_tag,file_tag) == 0) && frames[i].pagina->nro == nro_pag) {
             if(frames[i].pagina->bit_presente == 1) {
                 *frame_elegido = i;
                 return 1;
@@ -269,7 +269,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
     }
 
     // 3. Verifico si la página está presente en memoria
-    if (!pagina_presente(pid,nro_pagina,&frame_elegido)) {
+    if (!pagina_presente(file_tag_s,nro_pagina,&frame_elegido)) {
         if(nro_pagina != (*pagina_anterior)) {
             t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
             log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
