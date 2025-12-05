@@ -76,7 +76,7 @@ void* planificar_fifo()
         pthread_mutex_unlock(&mutex_lista_ready);
 
         if (cant_ready == 0) {
-            // No hay nada para planificar → seguir esperando
+            // No hay nada para planificar, seguir esperando
             continue;
         }
 
@@ -115,7 +115,7 @@ void* planificar_prioridades() {
             pthread_mutex_unlock(&mutex_lista_ready);
 
             if (sem_trywait(&sem_worker_libre) == 0) {
-                // Hay worker libre → tomar la query
+                // Hay worker libre
                 pthread_mutex_lock(&mutex_lista_ready);
                 q_ready = list_remove(lista_ready, i);
                 pthread_mutex_unlock(&mutex_lista_ready);
@@ -134,36 +134,28 @@ void* planificar_prioridades() {
     return NULL;
 }
 
-
 void* evaluar_desalojo() {
     while (1) {
         sem_wait(&sem_desalojo);
 
-        // Solo si es algoritmo PRIORIDADES
         if (strcmp(config_master->algoritmo_planificacion, "PRIORIDADES") != 0)
             continue;
 
-        // ----------------------------
-        // 1) Obtener la mejor query READY
-        // ----------------------------
         pthread_mutex_lock(&mutex_lista_ready);
         if (list_is_empty(lista_ready)) {
             pthread_mutex_unlock(&mutex_lista_ready);
             continue;
         }
-        t_query* mejor_ready = list_get(lista_ready, 0); // mejor prioridad
+        t_query* mejor_ready = list_get(lista_ready, 0); // la de mejor prioridad
         pthread_mutex_unlock(&mutex_lista_ready);
 
-        // ----------------------------
-        // 2) Buscar la peor query RUNNING que pueda ser desalojada
-        // ----------------------------
-        t_query* peor_running = NULL;
+        // Buscar la peor query en running
         pthread_mutex_lock(&mutex_lista_running);
+        t_query* peor_running = NULL;
         int size_running = list_size(lista_running);
+
         for (int i = 0; i < size_running; i++) {
-            t_worker* w = list_get(lista_running, i);
-            t_query* q_running = buscar_query(w->pid_ejecutando);
-            if (!q_running) continue;
+            t_query* q_running = list_get(lista_running, i);
 
             pthread_mutex_lock(&q_running->mutex);
             bool puede_desalojarse = !q_running->desalojando;
@@ -175,15 +167,19 @@ void* evaluar_desalojo() {
         }
         pthread_mutex_unlock(&mutex_lista_running);
 
-        // ----------------------------
-        // 3) Decisión de desalojo
-        // ----------------------------
-        if (peor_running && mejor_ready->prioridad < peor_running->prioridad) {
-            pthread_mutex_lock(&peor_running->mutex);
+        if (!peor_running)
+            continue;
+
+        pthread_mutex_lock(&peor_running->mutex);
+        if (mejor_ready->prioridad < peor_running->prioridad && !peor_running->desalojando) {
             peor_running->desalojando = true;
             pthread_mutex_unlock(&peor_running->mutex);
 
+
+            // Notificamos al worker que ejecute la query de menor prioridad
             desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
+        } else {
+            pthread_mutex_unlock(&peor_running->mutex);
         }
     }
 
@@ -229,6 +225,9 @@ void* aging_individual(void* arg) {
 void iniciar_aging_para_query(t_query* q) {
 
     if (strcmp(config_master->algoritmo_planificacion, "PRIORIDADES") != 0)
+        return;
+
+    if (config_master->tiempo_aging <= 0)
         return;
 
     pthread_t hilo;
