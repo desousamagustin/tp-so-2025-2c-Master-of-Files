@@ -124,8 +124,8 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
 
     t_query* query = buscar_query(pid);
     pthread_mutex_lock(&query->mutex);
-    query->pc = pc;
-    
+        query->pc = pc;
+        query->desalojando = false;
     pthread_mutex_unlock(&query->mutex);
 
      log_info(logger_master,
@@ -200,6 +200,7 @@ void enviar_query_a_worker(t_query* query){
 void desalojar_worker(t_query* query, op_code motivo){
     pthread_mutex_lock(&query->mutex);
     int socket_worker_a_desalojar = query->worker;
+    query->desalojando = true;
     pthread_mutex_unlock(&query->mutex);
 
     if(socket_worker_a_desalojar > 0){

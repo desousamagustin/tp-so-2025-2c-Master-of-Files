@@ -177,7 +177,7 @@ void* evaluar_desalojo()
         if (mejor_ready != NULL && peor_running != NULL)
         {
 
-            if (mejor_ready->prioridad < peor_running->prioridad)
+            if (mejor_ready->prioridad < peor_running->prioridad && peor_running->desalojando == false)
             {
                 log_info(logger_master,"solicitud de desalojo");
                 desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
