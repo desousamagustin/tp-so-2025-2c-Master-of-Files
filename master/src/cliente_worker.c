@@ -31,6 +31,7 @@ void master_atender_worker(void *socket)
          id_worker, cantidad_total_workers);
 
 	sem_post(&sem_worker_libre);
+	sem_post(&sem_corto_plazo);
 
 	while (1)
 	{
