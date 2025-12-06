@@ -85,7 +85,7 @@ void* planificar_fifo()
 
         // Sacar la query de ready
         pthread_mutex_lock(&mutex_lista_ready);
-        t_query* query = list_remove(lista_ready, 0);
+        t_query* query = list_get(lista_ready, 0);
         pthread_mutex_unlock(&mutex_lista_ready);
 
         pasar_ready_a_running(query);
@@ -115,10 +115,6 @@ void* planificar_prioridades() {
             pthread_mutex_unlock(&mutex_lista_ready);
 
             if (sem_trywait(&sem_worker_libre) == 0) {
-                // Hay worker libre
-                pthread_mutex_lock(&mutex_lista_ready);
-                q_ready = list_remove(lista_ready, i);
-                pthread_mutex_unlock(&mutex_lista_ready);
 
                 pasar_ready_a_running(q_ready);
                 enviar_query_a_worker(q_ready);
@@ -240,7 +236,7 @@ void* aplicar_aging() {
 
     int intervalo = config_master->tiempo_aging;
 
-    while (1) {
+    while (1){
         usleep(intervalo * 1000);
         bool hubo_cambio = false;
 

@@ -37,6 +37,10 @@ void master_atender_worker(void *socket)
 		// Se queda esperando a que worker le envie algo
 		int cod_op = recibir_operacion(fd_worker);
 
+        if (cod_op == -1) {
+            manejar_desconexion_worker(nuevo_worker);
+			return;
+        }
 		t_list *paquete = recibir_paquete(fd_worker);
 
 		if (!paquete)
@@ -59,7 +63,7 @@ void master_atender_worker(void *socket)
 
                 break;
             case RESPUESTA_DESALOJO_PRIORIDAD:
-                //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+               // log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
                 
                 break;
@@ -131,6 +135,8 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
     query->pc = pc;
     query->desalojando=false;
     pthread_mutex_unlock(&query->mutex);
+    
+    pasar_running_a_ready(query);
 
      log_info(logger_master,
         "## Se desaloja la Query <%u> (<%u>) del Worker <%s> - Motivo: <%s>",
@@ -138,9 +144,7 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
          query->prioridad,
          worker->id_worker,
          motivo);
-
-    pasar_running_a_ready(query);
-
+    
     sem_post(&sem_worker_libre);
     sem_post(&sem_corto_plazo);
 }
@@ -169,7 +173,7 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
         free(worker_desconectado->id_worker);
     }
 
-    close(worker_desconectado->socket);        // liberar string duplicado
+    close(worker_desconectado->socket);
     free(worker_desconectado);    
 
 }
@@ -206,6 +210,7 @@ void desalojar_worker(t_query* query, op_code motivo){
     int socket_worker_a_desalojar = query->worker;
     pthread_mutex_unlock(&query->mutex);
 
+    log_info(logger_master,"Desalojar %u",query->pid);
     if(socket_worker_a_desalojar > 0){
 
         t_paquete *paquete = crear_paquete(motivo);
