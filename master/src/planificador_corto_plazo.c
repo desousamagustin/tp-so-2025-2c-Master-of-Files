@@ -142,7 +142,7 @@ void* evaluar_desalojo() {
             pthread_mutex_unlock(&mutex_lista_ready);
             continue;
         }
-        t_query* mejor_ready = list_get(lista_ready, 0); // la de mejor prioridad
+        t_query* mejor_ready = list_get(lista_ready, 0);
         pthread_mutex_unlock(&mutex_lista_ready);
 
         // Buscar la peor query en running
@@ -172,7 +172,7 @@ void* evaluar_desalojo() {
             pthread_mutex_unlock(&peor_running->mutex);
 
 
-            // Notificamos al worker que ejecute la query de menor prioridad
+            log_info(logger_master,"Desalojar %u por pedido de %u",peor_running->pid,mejor_ready->pid);
             desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
         } else {
             pthread_mutex_unlock(&peor_running->mutex);
@@ -191,28 +191,31 @@ void* aging_individual(void* arg) {
 
         pthread_mutex_lock(&q->mutex);
 
-        // Si ya no está en READY, termina el hilo
         if (!q->en_ready) {
             pthread_mutex_unlock(&q->mutex);
             return NULL;
         }
 
-        // Reducir prioridad solo si es > 0
+        int anterior = q->prioridad;
+        unsigned pid = q->pid;
+        bool prioridad_cambio = false;
+
         if (q->prioridad > 0) {
-            int anterior = q->prioridad;
             q->prioridad--;
-            log_info(logger_master,
-                     "## <%u> Cambio de prioridad: <%u> -> <%u>",
-                     q->pid,
-                     anterior,
-                     q->prioridad);
-            sem_post(&sem_desalojo);
+            prioridad_cambio = true;
         }
 
         pthread_mutex_unlock(&q->mutex);
 
-        // Avisar planificador de corto plazo que puede reasignar
-        sem_post(&sem_corto_plazo);
+        if (prioridad_cambio) {
+            // log y sem_post fuera del mutex para evitar deadlocks
+            log_info(logger_master,
+                     "## <%u> Cambio de prioridad: <%u> -> <%u>",
+                     pid, anterior, anterior - 1);
+
+            sem_post(&sem_desalojo);
+            sem_post(&sem_corto_plazo);
+        }
     }
 }
 
@@ -313,7 +316,6 @@ void pasar_running_a_ready(t_query* query){
 
     pthread_mutex_lock(&mutex_lista_ready);
 		list_add(lista_ready , query);
-        list_sort(lista_ready, comparar_por_prioridad);
 	pthread_mutex_unlock(&mutex_lista_ready);
 
     iniciar_aging_para_query(query); 

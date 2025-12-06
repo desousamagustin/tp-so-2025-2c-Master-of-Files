@@ -63,7 +63,7 @@ void master_atender_worker(void *socket)
 
                 break;
             case RESPUESTA_DESALOJO_PRIORIDAD:
-               // log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+               log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
                 
                 break;
@@ -150,20 +150,29 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
 }
 
 void manejar_desconexion_worker(t_worker* worker_desconectado) {
+
+    
+    if (!worker_desconectado) {
+        return; 
+    }
+
     pthread_mutex_lock(&mutex_lista_workers);
     list_remove_element(lista_worker, worker_desconectado);
     int cantidad_restante = list_size(lista_worker);
     pthread_mutex_unlock(&mutex_lista_workers);
 
+
     t_query* query_asociada = buscar_query_por_worker(worker_desconectado->socket);
 
-    log_info(logger_master,
+    bool query_en_exit = esta_en_exit(query_asociada);
+
+    if (query_asociada != NULL && !query_en_exit) {
+        log_info(logger_master,
         "## Se desconecta el Worker <%s> - Se finaliza la Query <%u> - Cantidad total de Workers: <%d>",
         worker_desconectado->id_worker,
         query_asociada ? query_asociada->pid : 0,
         cantidad_restante);
-
-    if (query_asociada != NULL) {
+        log_info(logger_master,"query asociada %u",query_asociada->pid);
         pasar_running_a_exit(query_asociada);
         avisar_error_query(query_asociada);
         sem_post(&sem_corto_plazo);
@@ -176,6 +185,23 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
     close(worker_desconectado->socket);
     free(worker_desconectado);    
 
+}
+
+
+bool esta_en_exit(t_query* query) {
+    bool encontrada = false;
+
+    pthread_mutex_lock(&mutex_lista_exit);
+    for (int i = 0; i < list_size(lista_exit); i++) {
+        t_query* q = list_get(lista_exit, i);
+        if (q == query) {
+            encontrada = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_lista_exit);
+
+    return encontrada;
 }
 
 void enviar_query_a_worker(t_query* query){
@@ -210,7 +236,6 @@ void desalojar_worker(t_query* query, op_code motivo){
     int socket_worker_a_desalojar = query->worker;
     pthread_mutex_unlock(&query->mutex);
 
-    log_info(logger_master,"Desalojar %u",query->pid);
     if(socket_worker_a_desalojar > 0){
 
         t_paquete *paquete = crear_paquete(motivo);

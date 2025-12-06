@@ -4,6 +4,7 @@ int servidor_master;
 
 int main(int argc, char* argv[]) {
 
+
     char *ip_master = "127.0.0.1";
     char* path_config = (argc > 1) ? argv[1] : "config/master.config";
     

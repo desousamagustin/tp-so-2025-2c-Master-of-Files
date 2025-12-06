@@ -85,6 +85,16 @@ void avisar_finalizacion_query(t_query* query){
 }
 
 void avisar_error_query(t_query* query){
+
+    if (!query){
+    return;
+    }
+
+    if (query->query_control <= 0) {
+    
+        return;
+    }
+
 	t_paquete *paquete = crear_paquete(QUERY_FINALIZADA_ERROR);
     agregar_a_paquete(paquete, &(query->pid), sizeof(uint32_t));
     enviar_paquete(paquete, query->query_control);

@@ -9,5 +9,6 @@ t_query* buscar_query_por_worker(int socket_worker);
 void enviar_query_a_worker(t_query* query);
 t_worker* obtener_worker_disponible();
 void desalojar_worker(t_query* query, op_code motivo);
+bool esta_en_exit(t_query* query);
 
 #endif /* CLIENTE_WORKER_H_ */
