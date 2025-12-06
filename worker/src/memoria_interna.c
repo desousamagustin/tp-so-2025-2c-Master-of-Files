@@ -271,6 +271,7 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
     // 3. Verifico si la página está presente en memoria
     if (!pagina_presente(file_tag_s,nro_pagina,&frame_elegido)) {
         if(nro_pagina != (*pagina_anterior)) {
+            aplicar_retardo();
             t_file_tag* file_tag_separado = separar_file_tag(file_tag_s);
             log_info(logger_worker,"Query <%d>: Memoria Miss - File: <%s> - Tag: <%s> - Página: <%d>",pid,file_tag_separado->file,file_tag_separado->tag,nro_pagina);
             eliminar_file_tag(file_tag_separado);
@@ -289,8 +290,6 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     frames[frame_elegido].pagina->bit_uso = 1;
     *pagina_anterior = nro_pagina; // Lo uso para que loguee Page HIT o FAULT por cada página leída y no por cada byte
-
-    aplicar_retardo();
     
     return direccion_fisica;
 }
