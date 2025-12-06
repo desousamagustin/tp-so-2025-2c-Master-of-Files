@@ -204,10 +204,10 @@ void* evaluar_desalojo() {
             pthread_mutex_unlock(&mutex_lista_running);
 
             // Log y notificación al worker fuera del mutex
-            log_info(logger_master,
-                     "Desalojar %u por pedido de %u",
-                     peor_running->pid,
-                     mejor_ready->pid);
+            // log_info(logger_master,
+            //          "Desalojar %u por pedido de %u",
+            //          peor_running->pid,
+            //          mejor_ready->pid);
 
             desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
 

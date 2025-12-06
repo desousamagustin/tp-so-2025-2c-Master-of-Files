@@ -64,7 +64,7 @@ void master_atender_worker(void *socket)
 
                 break;
             case RESPUESTA_DESALOJO_PRIORIDAD:
-               log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
+               //log_info(logger_master, "WORKER <%d> confirmó desalojo exitoso.", fd_worker);
                 manejar_desalojo(paquete, nuevo_worker,"PRIORIDAD");
                 
                 break;
@@ -174,7 +174,7 @@ void manejar_desconexion_worker(t_worker* worker_desconectado) {
         worker_desconectado->id_worker,
         query_asociada ? query_asociada->pid : 0,
         cantidad_restante);
-        log_info(logger_master,"query asociada %u",query_asociada->pid);
+        //log_info(logger_master,"query asociada %u",query_asociada->pid);
         pasar_running_a_exit(query_asociada);
         avisar_error_query(query_asociada);
         sem_post(&sem_corto_plazo);
