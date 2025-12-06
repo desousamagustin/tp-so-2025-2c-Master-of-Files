@@ -20,6 +20,7 @@ void pedir_contenido_a_storage(uint32_t nro_pag, uint32_t pid, char* file_tag);
 uint32_t buscar_frame_libre();
 void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido);
 char* generar_string_contenido(char* contenido_sucio, uint32_t cant_bytes);
+void limpiar_query_en_ejecucion(void);
 
 // Instrucciones
 void ejecutar_create(t_instruccion* instruccion, uint32_t pid);

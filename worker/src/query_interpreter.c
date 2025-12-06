@@ -298,6 +298,7 @@ void desalojar_query_prioridad(t_instruccion* instruccion, uint32_t pid, uint32_
     log_info(logger_worker,"## Query <%d>: Desalojada por pedido del Master",pid);
 
     eliminar_paquete(paquete);
+    limpiar_query_en_ejecucion();
 }
 
 void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc){
@@ -318,6 +319,7 @@ void desalojar_query_error(t_instruccion* instruccion, uint32_t pid, uint32_t pc
     log_info(logger_worker,"## Query <%d>: Desalojada por pedido del Master",pid);
 
     eliminar_paquete(paquete);
+    limpiar_query_en_ejecucion();
 }
 
 t_file_tag* separar_file_tag(char *instruccion) {
@@ -368,6 +370,14 @@ char* generar_string_contenido(char* contenido_sucio, uint32_t cant_bytes){
 
     return string_contenido;
 }
+
+void limpiar_query_en_ejecucion(void){
+    pthread_mutex_lock(&mutex_query_en_ejecucion);
+    free(query_en_ejecucion->file);
+    free(query_en_ejecucion);
+    pthread_mutex_unlock(&mutex_query_en_ejecucion);
+}
+
 
 // Implementación de cada instrucción
 
@@ -649,4 +659,5 @@ void ejecutar_end(t_instruccion *instruccion, uint32_t pid, uint32_t pc) {
 
     enviar_paquete(paquete, socket_master);
     eliminar_paquete(paquete);
+    limpiar_query_en_ejecucion();
 }
