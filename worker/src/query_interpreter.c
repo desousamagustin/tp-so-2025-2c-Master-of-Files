@@ -248,7 +248,7 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc)
     }
 
     // Ver si este log hay que hacerlo en write y read
-    if (strcmp(instruccion->str_inst, "WRITE") != 0 || strcmp(instruccion->str_inst, "READ") != 0) log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
+    if (strcmp(instruccion->str_inst, "WRITE") != 0 || strcmp(instruccion->str_inst, "READ") != 0 || strcmp(instruccion->str_inst, "END") != 0) log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 
 }
 
@@ -649,6 +649,7 @@ void ejecutar_end(t_instruccion *instruccion, uint32_t pid, uint32_t pc) {
     // ejecutar_flush(instruccion, pid);
 
     // Elimino todas las instrucciones que están en la lista instrucciones_queries
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
     borrar_instrucciones_query(pid);
 
     // Faltaria borrar páginas por file_tag
