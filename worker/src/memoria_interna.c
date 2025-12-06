@@ -103,10 +103,27 @@ bool existe_tabla_paginas(char* file_tag) {
     return 0;
 }
 
+int paginas_presentes(t_tabla_paginas* tp) {
+    t_list_iterator *i_paginas = list_iterator_create(tp->paginas);
+    t_pagina *pagina;
+    int contador_paginas_presentes = 0; 
+
+    while (list_iterator_has_next(i_paginas)) {
+        pagina = list_iterator_next(i_paginas);
+
+        if (pagina->bit_presente == 1)
+            contador_paginas_presentes++;
+    }
+
+    list_iterator_destroy(i_paginas);
+
+    return contador_paginas_presentes;
+}
+
 void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
     t_list_iterator *i_paginas = list_iterator_create(tp->paginas);
     t_pagina *pagina;
-    int contador_paginas = list_size(tp->paginas);
+    int contador_paginas_presentes = paginas_presentes(tp);
 
     while (list_iterator_has_next(i_paginas)) {
         pagina = list_iterator_next(i_paginas);
@@ -118,10 +135,10 @@ void actualizar_paginas(t_tabla_paginas* tp,bool* borro_tp,uint32_t frame) {
             pagina->bit_modificado = 0;
             
             frames[frame].libre = 1;
-            contador_paginas--;
+            contador_paginas_presentes--;
         } 
                     
-        if(contador_paginas == 0) {
+        if(contador_paginas_presentes == 0) {
             *borro_tp = 1;
         }
     }
@@ -289,6 +306,8 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
 
     frames[frame_elegido].pagina->bit_uso = 1;
     *pagina_anterior = nro_pagina; // Lo uso para que loguee Page HIT o FAULT por cada página leída y no por cada byte
+
+    aplicar_retardo();
     
     return direccion_fisica;
 }
