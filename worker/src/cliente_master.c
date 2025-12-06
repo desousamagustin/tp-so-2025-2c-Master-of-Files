@@ -33,7 +33,7 @@ void* atender_master(void* socket_m) {
                 break;
 
             case DESALOJAR_QUERY_PRIORIDAD:
-                log_info(logger_worker, "Llega pedido de desalojo por prioridad");
+                log_info(logger_worker, "Llega pedido de desalojo por prioridad, Query {%i}", query_en_ejecucion->pid);
                 
                 // Checkeo que la query a desalojar sea la misma que esta ejecutando
                 if(!es_misma_query(*(uint32_t*)list_get(paquete, 0), query_en_ejecucion->pid)) {
