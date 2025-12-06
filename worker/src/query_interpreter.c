@@ -247,9 +247,6 @@ void ejecutar_instruccion(t_instruccion* instruccion, uint32_t pid, uint32_t pc)
         break;
     }
 
-    // Ver si este log hay que hacerlo en write y read
-    if (strcmp(instruccion->str_inst, "WRITE") != 0 || strcmp(instruccion->str_inst, "READ") != 0 || strcmp(instruccion->str_inst, "END") != 0) log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
-
 }
 
 op_code obtener_codigo_instruccion(const char* str) {
@@ -396,6 +393,8 @@ void ejecutar_create(t_instruccion* instruccion, uint32_t pid) {
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
+
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 }
 
 void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
@@ -417,6 +416,8 @@ void ejecutar_truncate(t_instruccion* instruccion, uint32_t pid) {
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
+
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 }
 
 void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
@@ -508,6 +509,8 @@ void ejecutar_tag(t_instruccion* instruccion, uint32_t pid) {
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
+
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 }
 
 void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
@@ -528,12 +531,63 @@ void ejecutar_commit(t_instruccion* instruccion, uint32_t pid) {
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
+
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
+}
+
+int hay_paginas_modificadas(t_instruccion* instruccion, t_list* tabla_paginas){
+    uint32_t contador = 0;
+
+    t_list_iterator *i_paginas = list_iterator_create(tabla_paginas);
+    if (!i_paginas)
+    {
+        log_error(logger_worker, "ejecutar_flush: fallo al crear iterator para tabla->paginas file:tag %s", instruccion->parametro[0]);
+        return contador;
+    }
+
+    t_pagina *pagina;
+
+        while (list_iterator_has_next(i_paginas)) {
+            pagina = list_iterator_next(i_paginas);
+
+            if (!pagina)
+            {
+                log_warning(logger_worker, "ejecutar_flush: pagina NULL encontrada en tabla->paginas file:tag %s", instruccion->parametro[0]);
+                continue;
+            }
+
+            if (pagina->bit_presente && pagina->bit_modificado == 1) contador++;
+    }
+
+    list_iterator_destroy(i_paginas);
+
+    return contador;
+
 }
 
 void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     if (!instruccion)
     {
         log_error(logger_worker, "ejecutar_flush: instruccion o parametro NULL para PID %u", pid);
+        return;
+    }
+
+    t_tabla_paginas* tabla = get_tabla_paginas(instruccion->parametro[0]);
+    if (!tabla)
+    {
+        log_error(logger_worker, "ejecutar_flush: tabla de paginas NULL para file:tag %s", instruccion->parametro[0]);
+        return;
+    }
+
+    if (!tabla->paginas)
+    {
+        log_warning(logger_worker, "ejecutar_flush: lista de paginas NULL para file:tag %s", instruccion->parametro[0]);
+        return;
+    }
+
+    // Check si hay páginas modificadas para flushear
+    if (!hay_paginas_modificadas(instruccion, tabla->paginas)){
+        log_info(logger_worker, "No hay páginas modificadas en file:tag %s, no se hace FLUSH", instruccion->str_inst);
         return;
     }
 
@@ -558,19 +612,6 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     sem_wait(&sem_seguir_ejecucion);
 
     // Inician los Writes del Flush
-    t_tabla_paginas* tabla = get_tabla_paginas(instruccion->parametro[0]);
-    if (!tabla)
-    {
-        log_error(logger_worker, "ejecutar_flush: tabla de paginas NULL para PID %u", pid);
-        return;
-    }
-
-    if (!tabla->paginas)
-    {
-        log_warning(logger_worker, "ejecutar_flush: lista de paginas NULL para PID %u", pid);
-        return;
-    }
-
     t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
     if (!i_paginas)
     {
@@ -609,7 +650,9 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
 
     list_iterator_destroy(i_paginas);
 
-    return;
+
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
+
     
     //t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
     //agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
@@ -622,7 +665,7 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
 void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
     t_paquete* paquete = crear_paquete(OP_DELETE);
 
-    // Falta eleimar tabla de paginas del file_tag que me piden
+    // Falta eliminar tabla de paginas del file_tag que me piden
 
     t_file_tag *file_tag = separar_file_tag(instruccion->parametro[0]);
 
@@ -637,6 +680,8 @@ void ejecutar_delete(t_instruccion* instruccion, uint32_t pid) {
 
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
+
+    log_info(logger_worker, "## Query %d: - Instrucción realizada: %s", pid, instruccion->str_inst);
 }
 
 void ejecutar_end(t_instruccion *instruccion, uint32_t pid, uint32_t pc) {

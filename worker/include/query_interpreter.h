@@ -21,6 +21,7 @@ uint32_t buscar_frame_libre();
 void enviar_contenido_a_master(uint32_t pid, t_instruccion* instruccion, char* contenido_leido);
 char* generar_string_contenido(char* contenido_sucio, uint32_t cant_bytes);
 void limpiar_query_en_ejecucion(void);
+int hay_paginas_modificadas(t_instruccion* instruccion, t_list* tabla_paginas);
 
 // Instrucciones
 void ejecutar_create(t_instruccion* instruccion, uint32_t pid);
