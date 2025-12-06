@@ -111,8 +111,16 @@ void* planificar_prioridades() {
         // Intentar asignar queries a workers libres
         for (int i = 0; i < cant_ready; i++) {
             pthread_mutex_lock(&mutex_lista_ready);
-            t_query* q_ready = list_get(lista_ready, i);
-            pthread_mutex_unlock(&mutex_lista_ready);
+
+                        int size = list_size(lista_ready);
+                        if (i >= size) {
+                            pthread_mutex_unlock(&mutex_lista_ready);
+                            break;
+                        }
+
+                        t_query* q_ready = list_get(lista_ready, i);
+
+                        pthread_mutex_unlock(&mutex_lista_ready);
 
             if (sem_trywait(&sem_worker_libre) == 0) {
 
