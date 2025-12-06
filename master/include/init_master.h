@@ -49,6 +49,7 @@ typedef struct
     bool en_ready;
     bool desalojando;
     pthread_mutex_t mutex;
+    bool desalojo_en_curso;
 } t_query;
 
 

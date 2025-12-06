@@ -134,53 +134,89 @@ void* evaluar_desalojo() {
     while (1) {
         sem_wait(&sem_desalojo);
 
+        // Solo para planificación por prioridades
         if (strcmp(config_master->algoritmo_planificacion, "PRIORIDADES") != 0)
             continue;
 
+        // Obtener la mejor query en ready
         pthread_mutex_lock(&mutex_lista_ready);
         if (list_is_empty(lista_ready)) {
             pthread_mutex_unlock(&mutex_lista_ready);
             continue;
         }
         t_query* mejor_ready = list_get(lista_ready, 0);
+
+        // Si esta query ya está disparando un desalojo, no hacemos nada
+        pthread_mutex_lock(&mejor_ready->mutex);
+        bool ya_desalojando = mejor_ready->desalojo_en_curso;
+        if (!ya_desalojando) {
+            mejor_ready->desalojo_en_curso = true;
+        }
+        pthread_mutex_unlock(&mejor_ready->mutex);
+
+
         pthread_mutex_unlock(&mutex_lista_ready);
 
-        // Buscar la peor query en running
+        if (ya_desalojando)
+            continue;
+
         pthread_mutex_lock(&mutex_lista_running);
         t_query* peor_running = NULL;
-        int size_running = list_size(lista_running);
 
-        for (int i = 0; i < size_running; i++) {
+        for (int i = 0; i < list_size(lista_running); i++) {
             t_query* q_running = list_get(lista_running, i);
 
             pthread_mutex_lock(&q_running->mutex);
-            bool puede_desalojarse = !q_running->desalojando;
-            if (puede_desalojarse) {
+            if (!q_running->desalojando) {
                 if (!peor_running || q_running->prioridad > peor_running->prioridad)
                     peor_running = q_running;
             }
             pthread_mutex_unlock(&q_running->mutex);
         }
-        pthread_mutex_unlock(&mutex_lista_running);
 
-        if (!peor_running)
+        if (!peor_running) {
+            pthread_mutex_unlock(&mutex_lista_running);
+
+            // Reset del flag porque no hay nada que desalojar
+            pthread_mutex_lock(&mejor_ready->mutex);
+            mejor_ready->desalojo_en_curso = false;
+            pthread_mutex_unlock(&mejor_ready->mutex);
+
             continue;
+        }
 
+        // Bloquear la peor_running antes de modificar
         pthread_mutex_lock(&peor_running->mutex);
+
+        // Condición de desalojo
         if (mejor_ready->prioridad < peor_running->prioridad && !peor_running->desalojando) {
             peor_running->desalojando = true;
+
             pthread_mutex_unlock(&peor_running->mutex);
+            pthread_mutex_unlock(&mutex_lista_running);
 
+            // Log y notificación al worker fuera del mutex
+            log_info(logger_master,
+                     "Desalojar %u por pedido de %u",
+                     peor_running->pid,
+                     mejor_ready->pid);
 
-            log_info(logger_master,"Desalojar %u por pedido de %u",peor_running->pid,mejor_ready->pid);
             desalojar_worker(peor_running, DESALOJAR_QUERY_PRIORIDAD);
+
         } else {
             pthread_mutex_unlock(&peor_running->mutex);
+            pthread_mutex_unlock(&mutex_lista_running);
+
+            // No hubo desalojo, reset del flag
+            pthread_mutex_lock(&mejor_ready->mutex);
+            mejor_ready->desalojo_en_curso = false;
+            pthread_mutex_unlock(&mejor_ready->mutex);
         }
     }
 
     return NULL;
 }
+
 
 void* aging_individual(void* arg) {
     t_query* q = (t_query*) arg;
@@ -213,7 +249,6 @@ void* aging_individual(void* arg) {
                      "## <%u> Cambio de prioridad: <%u> -> <%u>",
                      pid, anterior, anterior - 1);
 
-            sem_post(&sem_desalojo);
             sem_post(&sem_corto_plazo);
         }
     }
@@ -276,6 +311,7 @@ void pasar_ready_a_running(t_query* query){
 
     pthread_mutex_lock(&query->mutex);
     query->en_ready = false;
+    query->desalojo_en_curso = false;
     pthread_mutex_unlock(&query->mutex);
 
     pthread_mutex_lock(&mutex_lista_running);
@@ -312,6 +348,7 @@ void pasar_running_a_ready(t_query* query){
 
     pthread_mutex_lock(&query->mutex);
     query->en_ready = true;
+    query->desalojo_en_curso = false;
     pthread_mutex_unlock(&query->mutex);
 
     pthread_mutex_lock(&mutex_lista_ready);

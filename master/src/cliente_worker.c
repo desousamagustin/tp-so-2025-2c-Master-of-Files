@@ -134,6 +134,7 @@ void manejar_desalojo(t_list *paquete, t_worker* worker,char* motivo){
     pthread_mutex_lock(&query->mutex);
     query->pc = pc;
     query->desalojando=false;
+    query->desalojo_en_curso = false;
     pthread_mutex_unlock(&query->mutex);
     
     pasar_running_a_ready(query);
