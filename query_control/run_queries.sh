@@ -5,7 +5,7 @@
 # Ejemplo:
 #   ./lanzar_queries.sh STORAGE_AGING_1 20
 #   ./lanzar_queries.sh STORAGE_AGING_2 20 25
-# dar permisos con : chmod +x lanzar_queries.sh
+# dar permisos con : chmod +x run_queries.sh
 
 
 CONFIG="query_control.config"
