@@ -60,7 +60,17 @@ void* atender_storage(void* socket_st) {
             case OP_FLUSH:{
 
                 uint32_t status = *(uint32_t*) list_get(args_respuesta, 0);
-                if (status != 0) log_error(logger_worker, "Hubo en error al momento de solicitar OP FLUSH a Storage");
+                if (status != 0) {
+                    log_error(logger_worker, "Hubo en error al momento de solicitar OP FLUSH a Storage");
+                    pthread_mutex_lock(&mutex_error_flush);
+                    hay_error_flush = 1;
+                    pthread_mutex_unlock(&mutex_error_flush);
+
+                } else {
+                    pthread_mutex_lock(&mutex_error_flush);
+                    hay_error_flush = 0;
+                    pthread_mutex_unlock(&mutex_error_flush);
+                }
                 sem_post(&sem_seguir_ejecucion);
                 break;
 

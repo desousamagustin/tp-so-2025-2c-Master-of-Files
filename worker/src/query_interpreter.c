@@ -619,6 +619,8 @@ void ejecutar_flush(t_instruccion* instruccion, uint32_t pid) {
     // Esperar respuesta de Storage
     sem_wait(&sem_seguir_ejecucion);
 
+    if (hay_error_flush) return;
+
     // Inician los Writes del Flush
     t_list_iterator *i_paginas = list_iterator_create(tabla->paginas);
     if (!i_paginas)

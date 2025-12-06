@@ -76,6 +76,7 @@ extern t_solicitud_query* query_en_ejecucion;
 extern int puntero_clock;
 extern uint32_t tam_pagina;
 extern char* contenido_de_pagina;
+extern uint32_t hay_error_flush;
 
 // SEMÁFOROS
 extern sem_t sem_ejecutar_query;
@@ -91,5 +92,6 @@ extern pthread_mutex_t mutex_desalojo_query_error;
 extern pthread_mutex_t mutex_query_en_ejecucion;
 extern pthread_mutex_t mutex_exit_query;
 extern pthread_mutex_t mutex_contenido_de_pagina;
+extern pthread_mutex_t mutex_error_flush;
 
 #endif
