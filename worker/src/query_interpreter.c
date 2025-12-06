@@ -432,8 +432,8 @@ void ejecutar_write(t_instruccion* instruccion, uint32_t pid) {
     for(uint32_t i = 0; i < bytes_a_escribir;i++) {
         dir_logica_base = dir_logica + i;
 
-        //if((dir_logica_base / tam_pagina) != pagina_anterior)
-            //aplicar_retardo();
+        if((dir_logica_base / tam_pagina) != pagina_anterior)
+            aplicar_retardo();
 
         dir_fisica = traducir_direccion_logica(dir_logica_base,pid,instruccion->parametro[0],&pagina_anterior,1);
 
@@ -459,8 +459,8 @@ void ejecutar_read(t_instruccion* instruccion, uint32_t pid, uint32_t pc) {
     for(int i = 0; i < bytes_a_leer;i++) {
         dir_logica_base = dir_logica + i;
 
-        //if((dir_logica_base / tam_pagina) != pagina_anterior)
-            //aplicar_retardo();
+        if((dir_logica_base / tam_pagina) != pagina_anterior)
+            aplicar_retardo();
 
         dir_fisica = traducir_direccion_logica(dir_logica_base,pid,instruccion->parametro[0],&pagina_anterior,0);
 

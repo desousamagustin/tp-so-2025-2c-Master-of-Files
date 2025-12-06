@@ -307,7 +307,6 @@ uint32_t traducir_direccion_logica(uint32_t dir_logica,uint32_t pid, char* file_
     frames[frame_elegido].pagina->bit_uso = 1;
     *pagina_anterior = nro_pagina; // Lo uso para que loguee Page HIT o FAULT por cada página leída y no por cada byte
 
-    aplicar_retardo();
     
     return direccion_fisica;
 }
